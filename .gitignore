@@ -1,0 +1,106 @@
+# ---------------------------------------------------------------------------
+# Your project-specific paths
+# ---------------------------------------------------------------------------
+.env
+.env.*
+!.env.example 
+data/
+internal/tmp/
+
+# ---------------------------------------------------------------------------
+# Go build artifacts
+# ---------------------------------------------------------------------------
+# Compiled binaries (default names + common extensions)
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Coverage / profiling / benchmark output
+*.prof
+*.test
+*.cov
+coverage.txt
+coverage.out
+coverage.html
+
+# Dependency / build workspace
+/go.work
+/go.work.sum
+
+# Generated code (uncomment if you generate and don't commit)
+# *_gen.go
+# *_generated.go
+# mock_*.go
+# mocks/
+
+# ---------------------------------------------------------------------------
+# Vendor directory
+# ---------------------------------------------------------------------------
+# IMPORTANT: if you intend to commit vendor/ (recommended for reproducible
+# builds in CI or for apps), DELETE this line. If you're using Go modules
+# and don't need vendoring, keep it to ignore vendor/.
+/vendor/
+
+# ---------------------------------------------------------------------------
+# IDE / editor
+# ---------------------------------------------------------------------------
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.project
+.classpath
+.settings/
+*.tmproj
+*.iml
+
+# GoLand / IntelliJ Go plugin
+*.iws
+out/
+
+# ---------------------------------------------------------------------------
+# OS
+# ---------------------------------------------------------------------------
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+# ---------------------------------------------------------------------------
+# Logs and temp
+# ---------------------------------------------------------------------------
+*.log
+logs/
+tmp/
+temp/
+
+# ---------------------------------------------------------------------------
+# Secrets / local config
+# ---------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+secrets/
+!secrets/.gitkeep
+
+# ---------------------------------------------------------------------------
+# SQLite / local databases (matches "data/" being ignored too)
+# ---------------------------------------------------------------------------
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
