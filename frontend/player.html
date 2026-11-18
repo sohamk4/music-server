@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Listen Together</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    font: 14px/1.4 system-ui, sans-serif;
+    margin: 0; padding: 24px;
+    background: #111; color: #eaeaea;
+    display: grid; gap: 16px;
+    max-width: 720px; margin-inline: auto;
+  }
+  h1 { font-size: 18px; margin: 0; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  input[type=text], input[type=number] {
+    background: #1d1d1d; border: 1px solid #333; color: #eaeaea;
+    padding: 8px 10px; border-radius: 6px; font: inherit; flex: 1 1 120px;
+  }
+  button {
+    background: #2a2a2a; border: 1px solid #3a3a3a; color: #eaeaea;
+    padding: 8px 14px; border-radius: 6px; cursor: pointer; font: inherit;
+  }
+  button:hover:not(:disabled) { background: #333; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  #status { font-size: 12px; color: #888; }
+  #status.connected { color: #7ee787; }
+  #status.disconnected { color: #f85149; }
+  #clock { font-family: ui-monospace, monospace; font-size: 12px; color: #888; }
+  #playhead { font-family: ui-monospace, monospace; font-size: 12px; color: #79c0ff; }
+  audio { width: 100%; }
+  #chat {
+    height: 200px; overflow-y: auto; background: #1a1a1a;
+    border: 1px solid #2a2a2a; border-radius: 6px; padding: 8px;
+    font-size: 13px;
+  }
+  #chat .msg { padding: 2px 0; }
+  #chat .name { color: #79c0ff; }
+  #chat .err  { color: #f85149; }
+  #chat .sys  { color: #888; font-style: italic; }
+  #join-btn {
+    background: #238636; border-color: #2ea043; color: white;
+    padding: 12px 24px; font-weight: 600; display: none;
+  }
+  #join-btn.visible { display: inline-block; }
+</style>
+</head>
+<body>
+
+<h1>🎵 Listen Together</h1>
+
+<div class="row">
+  <input id="room" type="text" placeholder="room name" value="general" />
+  <button id="connect">Connect</button>
+  <button id="disconnect" disabled>Disconnect</button>
+</div>
+
+<div id="status">disconnected</div>
+<div>clock offset: <span id="clock">—</span></div>
+<div>playhead: <span id="playhead">—</span></div>
+
+<button id="join-btn">▶ Join listening</button>
+
+<audio id="player" preload="auto" controls></audio>
+
+<div class="row">
+  <input id="song-id" type="number" placeholder="song id" value="42" min="1" />
+  <button id="play">Play</button>
+  <button id="pause">Pause</button>
+  <button id="resume">Resume</button>
+</div>
+
+<div class="row">
+  <input id="seek-ms" type="number" placeholder="seek offset (ms)" value="0" min="0" step="1000" />
+  <button id="seek">Seek</button>
+</div>
+
+<div id="chat"></div>
+<div class="row">
+  <input id="chat-input" type="text" placeholder="say something…" />
+  <button id="chat-send">Send</button>
+</div>
+
+<script>
+(() => {
+  // ------------------------------------------------------------------
+    // Config
+    // ------------------------------------------------------------------
+  const WS_PROTOCOL =
+      location.protocol === "https:" ? "wss:" : "ws:";
+  
+  const HTTP_PROTOCOL =
+      location.protocol === "https:" ? "https:" : "http:";
+  
+  const WS_BASE = `${WS_PROTOCOL}//${location.host}/ws/`;
+  
+  const API_BASE = `${HTTP_PROTOCOL}//${location.host}/api/v1`;
+  
+  const STREAM_BASE = `${API_BASE}/songs`;
+  
+  const DRIFT_THRESHOLD_SEC = 0.2;   // 200ms — the "lip sync" threshold
+  const SYNC_INTERVAL_MS = 2000;
+
+  // ------------------------------------------------------------------
+  // State
+  // ------------------------------------------------------------------
+  let ws = null;
+  let clockOffsetMs = 0;        // server_now - client_now
+  let currentState = null;      // last PlaybackState from the server
+  let syncTimer = null;
+  let joined = false;           // user clicked "Join listening"
+  let currentSongId = null;
+
+  const $ = (id) => document.getElementById(id);
+  const player = $('player');
+
+  // ------------------------------------------------------------------
+  // UI helpers
+  // ------------------------------------------------------------------
+  function log(text, cls = '') {
+    const el = document.createElement('div');
+    el.className = 'msg ' + cls;
+    el.textContent = text;
+    $('chat').appendChild(el);
+    $('chat').scrollTop = $('chat').scrollHeight;
+  }
+
+  function setStatus(text, cls = '') {
+    const s = $('status');
+    s.textContent = text;
+    s.className = cls;
+  }
+
+  function setConnected(on) {
+    $('connect').disabled = on;
+    $('disconnect').disabled = !on;
+    $('play').disabled = !on;
+    $('pause').disabled = !on;
+    $('resume').disabled = !on;
+    $('seek').disabled = !on;
+    $('chat-send').disabled = !on;
+    $('chat-input').disabled = !on;
+  }
+
+  // ------------------------------------------------------------------
+  // Clock sync
+  // ------------------------------------------------------------------
+  // The server includes `server_now` in every timing-related message.
+  // We use it to compute clockOffsetMs, which maps client-local time
+  // to server time:  server_now ≈ Date.now() + clockOffsetMs
+  //
+  // Coarse but good enough for ~100ms sync. For tighter sync, do an
+  // NTP-style RTT estimation: send {type:"ping"} and compare send/recv.
+  function updateClockOffset(serverNowRFC3339) {
+    const serverNow = Date.parse(serverNowRFC3339);
+    if (!serverNow) return;
+    clockOffsetMs = serverNow - Date.now();
+    $('clock').textContent = `${clockOffsetMs >= 0 ? '+' : ''}${clockOffsetMs} ms`;
+  }
+
+  function serverNowMs() {
+    return Date.now() + clockOffsetMs;
+  }
+
+  // ------------------------------------------------------------------
+  // Position computation — THE core sync logic
+  // ------------------------------------------------------------------
+  // position = start_offset_ms + (server_now - started_at)
+  function computePositionSec(state) {
+    if (!state) return 0;
+    if (!state.is_playing) {
+      return (state.paused_at_ms || 0) / 1000;
+    }
+    const startedAt = Date.parse(state.started_at);
+    if (!startedAt) return (state.start_offset_ms || 0) / 1000;
+    const elapsedMs = serverNowMs() - startedAt;
+    return Math.max(0, (state.start_offset_ms || 0) + elapsedMs) / 1000;
+  }
+
+  function updatePlayheadDisplay() {
+    if (!currentState) { $('playhead').textContent = '—'; return; }
+    const sec = computePositionSec(currentState);
+    const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+    const ss = String(Math.floor(sec % 60)).padStart(2, '0');
+    $('playhead').textContent = `${mm}:${ss}`;
+  }
+
+  // ------------------------------------------------------------------
+  // Playback control
+  // ------------------------------------------------------------------
+  function applyPlaybackState(state, { force = false } = {}) {
+    if (state.server_now) updateClockOffset(state.server_now);
+    currentState = state;
+
+    // Song change?
+    if (state.song_id !== currentSongId) {
+      currentSongId = state.song_id;
+      player.src = `${STREAM_BASE}/${state.song_id}/stream`;
+      player.load();
+    }
+
+    if (!state.is_playing) {
+      player.pause();
+      if (force) player.currentTime = computePositionSec(state);
+      return;
+    }
+
+    // Same song, drift correction (or initial sync).
+    const targetSec = computePositionSec(state);
+    const drift = Math.abs(player.currentTime - targetSec);
+
+    if (player.paused || force || drift > DRIFT_THRESHOLD_SEC) {
+      try { player.currentTime = targetSec; } catch (_) {}
+      if (joined) player.play().catch(() => showJoinButton());
+    }
+
+    updatePlayheadDisplay();
+  }
+
+  // ------------------------------------------------------------------
+  // Sync timer — corrects drift every 2s
+  // ------------------------------------------------------------------
+  function startSyncTimer() {
+    if (syncTimer) return;
+    syncTimer = setInterval(() => {
+      if (!currentState || !currentState.is_playing) return;
+      const targetSec = computePositionSec(currentState);
+      const drift = player.currentTime - targetSec;
+      if (Math.abs(drift) > DRIFT_THRESHOLD_SEC) {
+        player.currentTime = targetSec;
+      }
+      updatePlayheadDisplay();
+    }, SYNC_INTERVAL_MS);
+  }
+
+  // ------------------------------------------------------------------
+  // Autoplay workaround
+  // ------------------------------------------------------------------
+  function showJoinButton() {
+    $('join-btn').classList.add('visible');
+  }
+
+  $('join-btn').addEventListener('click', () => {
+    joined = true;
+    $('join-btn').classList.remove('visible');
+    if (currentState) {
+      player.currentTime = computePositionSec(currentState);
+      player.play().catch(err => log(`play failed: ${err.message}`, 'err'));
+    }
+  });
+
+  // ------------------------------------------------------------------
+  // WebSocket
+  // ------------------------------------------------------------------
+  function connect() {
+    const room = $('room').value.trim();
+    if (!room) return;
+
+    setStatus('connecting…');
+    ws = new WebSocket(`${WS_BASE}?room=${encodeURIComponent(room)}`);
+
+    ws.onopen = () => {
+      setStatus(`connected to "${room}"`, 'connected');
+      setConnected(true);
+      log(`joined room "${room}"`, 'sys');
+      // Ask for authoritative state (the server also sends on join;
+      // this is belt-and-suspenders against races).
+      send({ type: 'state' });
+      startSyncTimer();
+    };
+
+    ws.onmessage = (ev) => {
+      let msg;
+      try { msg = JSON.parse(ev.data); } catch { return; }
+
+      switch (msg.type) {
+        case 'playback':
+          applyPlaybackState(msg);
+          break;
+
+        case 'chat':
+          try {
+            const inner = JSON.parse(msg.message);
+            log(`${msg.name}: ${inner.content ?? ''}`);
+          } catch {
+            log(`${msg.name}: ${msg.message}`);
+          }
+          break;
+
+        case 'error':
+          log(`error: ${msg.error}`, 'err');
+          break;
+
+        default:
+          // ignore unknown
+          break;
+      }
+    };
+
+    ws.onclose = (ev) => {
+      setStatus(`disconnected (${ev.code})`, 'disconnected');
+      setConnected(false);
+      stopSyncTimer();
+      // Browsers keep audio playing from the local buffer; don't pause.
+    };
+
+    ws.onerror = () => {
+      setStatus('ws error', 'disconnected');
+    };
+  }
+
+  function stopSyncTimer() {
+    if (syncTimer) { clearInterval(syncTimer); syncTimer = null; }
+  }
+
+  function disconnect() {
+    if (ws) { ws.close(1000, 'user'); ws = null; }
+    setStatus('disconnected', 'disconnected');
+    setConnected(false);
+    stopSyncTimer();
+  }
+
+  function send(obj) {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    ws.send(JSON.stringify(obj));
+  }
+
+  // ------------------------------------------------------------------
+  // Controls
+  // ------------------------------------------------------------------
+  $('connect').addEventListener('click', connect);
+  $('disconnect').addEventListener('click', disconnect);
+
+  $('play').addEventListener('click', () => {
+    const songId = parseInt($('song-id').value, 10);
+    if (!songId) return;
+    send({ type: 'play', song_id: songId });
+  });
+
+  $('pause').addEventListener('click', () => send({ type: 'pause' }));
+  $('resume').addEventListener('click', () => send({ type: 'resume' }));
+
+  $('seek').addEventListener('click', () => {
+    const offsetMs = parseInt($('seek-ms').value, 10);
+    if (Number.isNaN(offsetMs) || offsetMs < 0) return;
+    send({ type: 'seek', offset_ms: offsetMs });
+  });
+
+  $('chat-send').addEventListener('click', sendChat);
+  $('chat-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') sendChat();
+  });
+
+  function sendChat() {
+    const input = $('chat-input');
+    const text = input.value.trim();
+    if (!text) return;
+    send({ type: 'chat', content: text });
+    input.value = '';
+  }
+
+  // Keep the playhead display ticking even between sync messages.
+  setInterval(updatePlayheadDisplay, 500);
+})();
+</script>
+
+</body>
+</html>

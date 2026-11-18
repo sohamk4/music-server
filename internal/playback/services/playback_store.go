@@ -31,16 +31,6 @@ type PlaybackState struct {
 	PausedAtMs    int64
 }
 
-// Clone returns a deep copy. Safe because every field is a value type
-// or an effectively-immutable time.Time (its *Location is never mutated).
-func (s *PlaybackState) Clone() *PlaybackState {
-	if s == nil {
-		return nil
-	}
-	cp := *s
-	return &cp
-}
-
 // PlaybackStore persists room playback state.
 type PlaybackStore interface {
 	Get(ctx context.Context, room string) (*PlaybackState, error)
@@ -55,6 +45,16 @@ type MemPlaybackStore struct {
 
 func NewMemPlaybackStore() *MemPlaybackStore {
 	return &MemPlaybackStore{data: make(map[string]*PlaybackState)}
+}
+
+// Clone returns a deep copy. Safe because every field is a value type
+// or an effectively-immutable time.Time (its *Location is never mutated).
+func (s *PlaybackState) Clone() *PlaybackState {
+	if s == nil {
+		return nil
+	}
+	cp := *s
+	return &cp
 }
 
 func (m *MemPlaybackStore) Get(_ context.Context, room string) (*PlaybackState, error) {

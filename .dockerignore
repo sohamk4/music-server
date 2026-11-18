@@ -1,0 +1,17 @@
+
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+
+vendor
+tmp
+bin
+dist
+
+*.log
+*.test
+
+Dockerfile
+docker-compose.yml

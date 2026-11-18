@@ -129,6 +129,7 @@ func (c *Client) handleChat(raw []byte) {
 	outgoing := map[string]string{
 		"name":    c.name,
 		"message": string(raw),
+		"type":    "chat",
 	}
 	jsMessage, err := json.Marshal(outgoing)
 	if err != nil {

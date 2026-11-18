@@ -1,0 +1,94 @@
+
+version: "3.8"
+
+services:
+
+  music-server:
+    image: music-server:latest
+
+    env_file:
+      - .env
+
+    environment:
+      HTTP_ADDR: ":8080"
+      DB_PATH: "/data/music.db"
+
+    volumes:
+      - music-data:/data
+
+    networks:
+      - music-network
+
+    deploy:
+      replicas: 1
+
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+
+      update_config:
+        parallelism: 1
+        order: stop-first
+        delay: 10s
+
+    stop_grace_period: 30s
+
+
+  nginx:
+    image: music-nginx:latest
+
+    ports:
+      - target: 80
+        published: 80
+        protocol: tcp
+        mode: ingress
+
+      - target: 443
+        published: 443
+        protocol: tcp
+        mode: ingress
+
+    configs:
+      - source: nginx_config
+        target: /etc/nginx/nginx.conf
+
+    secrets:
+      - cf_origin_cert
+      - cf_origin_key
+
+    networks:
+      - music-network
+
+    deploy:
+      replicas: 1
+
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+
+      update_config:
+        parallelism: 1
+        order: stop-first
+
+
+volumes:
+  music-data:
+    driver: local
+
+
+networks:
+  music-network:
+    driver: overlay
+
+
+configs:
+  nginx_config:
+    file: ./nginx/nginx.conf
+
+
+secrets:
+  cf_origin_cert:
+    external: true
+
+  cf_origin_key:
+    external: true
