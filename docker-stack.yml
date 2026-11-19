@@ -14,7 +14,9 @@ services:
       DB_PATH: "/data/music.db"
 
     volumes:
-      - music-data:/data
+      - type: bind
+        source: /srv/music-data
+        target: /data
 
     networks:
       - music-network
@@ -69,11 +71,6 @@ services:
       update_config:
         parallelism: 1
         order: stop-first
-
-
-volumes:
-  music-data:
-    driver: local
 
 
 networks:
