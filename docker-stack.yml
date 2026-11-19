@@ -17,6 +17,9 @@ services:
       - type: bind
         source: /srv/music-data
         target: /data
+      - type: bind
+        source: /srv/music-data/music
+        target: /app/data/music
 
     networks:
       - music-network
