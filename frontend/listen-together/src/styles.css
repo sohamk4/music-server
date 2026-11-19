@@ -1,0 +1,39 @@
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body {
+  font: 14px/1.4 system-ui, sans-serif;
+  margin: 0; padding: 24px;
+  background: #111; color: #eaeaea;
+}
+.app {
+  display: grid; gap: 16px;
+  max-width: 720px; margin-inline: auto;
+}
+h1 { font-size: 18px; margin: 0; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+input[type=text], input[type=number] {
+  background: #1d1d1d; border: 1px solid #333; color: #eaeaea;
+  padding: 8px 10px; border-radius: 6px; font: inherit; flex: 1 1 120px; min-width: 0;
+}
+button {
+  background: #2a2a2a; border: 1px solid #3a3a3a; color: #eaeaea;
+  padding: 8px 14px; border-radius: 6px; cursor: pointer; font: inherit;
+}
+button:hover:not(:disabled) { background: #333; }
+button:disabled { opacity: .4; cursor: not-allowed; }
+#status { font-size: 12px; color: #888; }
+#status.connected { color: #7ee787; }
+#status.disconnected { color: #f85149; }
+.mono { font-family: ui-monospace, monospace; font-size: 12px; color: #79c0ff; }
+audio { width: 100%; }
+.chat {
+  height: 200px; overflow-y: auto; background: #1a1a1a;
+  border: 1px solid #2a2a2a; border-radius: 6px; padding: 8px; font-size: 13px;
+}
+.chat .msg { padding: 2px 0; }
+.chat .sys { color: #888; font-style: italic; }
+.chat .err { color: #f85149; }
+#join-btn {
+  background: #238636; border-color: #2ea043; color: white;
+  padding: 12px 24px; font-weight: 600;
+}
