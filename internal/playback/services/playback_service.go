@@ -7,14 +7,13 @@ import (
 )
 
 // Broadcaster is the interface PlaybackService depends on to push
-// messages to a room. RoomService implements it.
 type Broadcaster interface {
 	BroadcastToRoom(roomName string, msg []byte)
 }
 
 type PlaybackService struct {
 	store PlaybackStore
-	rooms Broadcaster // may be nil during construction; set via SetBroadcaster or NewPlaybackService
+	rooms Broadcaster
 }
 
 func NewPlaybackService(store PlaybackStore, rooms Broadcaster) *PlaybackService {
@@ -46,7 +45,6 @@ func (s *PlaybackService) Play(ctx context.Context, room string, songID int64) (
 }
 
 // Seek moves to a position within the current song. Re-anchors started_at
-// so computed position == offsetMs right now.
 func (s *PlaybackService) Seek(ctx context.Context, room string, offsetMs int64) (*PlaybackState, error) {
 	if offsetMs < 0 {
 		return nil, ErrInvalidInput
@@ -86,7 +84,6 @@ func (s *PlaybackService) Pause(ctx context.Context, room string) (*PlaybackStat
 }
 
 // Resume un-pauses by re-anchoring started_at so the computed position
-// equals paused_at_ms right now.
 func (s *PlaybackService) Resume(ctx context.Context, room string) (*PlaybackState, error) {
 	cur, err := s.store.Get(ctx, room)
 	if err != nil {
@@ -106,8 +103,7 @@ func (s *PlaybackService) Resume(ctx context.Context, room string) (*PlaybackSta
 	return cur, nil
 }
 
-// broadcast marshals the state (including server_now for clock offset
-// estimation) and pushes it to the room.
+// broadcast marshals the state (including server_now for clock offset estimation) and pushes it to the room.
 func (s *PlaybackService) broadcast(room string, st *PlaybackState) {
 	if s.rooms == nil {
 		return // not yet wired; safe no-op
@@ -122,7 +118,7 @@ func (s *PlaybackService) broadcast(room string, st *PlaybackState) {
 		"server_now":      time.Now().UTC().Format(time.RFC3339Nano),
 	})
 	if err != nil {
-		return // cannot happen for this struct; ignore
+		return
 	}
 	s.rooms.BroadcastToRoom(room, msg)
 }

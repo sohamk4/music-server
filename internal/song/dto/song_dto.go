@@ -1,6 +1,9 @@
 package dto
 
-import "time"
+import (
+	"mime/multipart"
+	"time"
+)
 
 // ---- Requests ----
 
@@ -9,7 +12,6 @@ type CreateSongRequest struct {
 	Artist   string `json:"artist"`
 	Album    string `json:"album"`
 	FilePath string `json:"file_path"`
-	Duration int    `json:"duration"`
 	Format   string `json:"format"`
 }
 
@@ -45,15 +47,15 @@ type CreateSongInput struct {
 	Album    string
 	Duration int
 	Format   string
+}
 
-	// Audio file (already saved to disk by controller).
-	StorageKey string
-	SizeBytes  int64
-	Checksum   string
-	MimeType   string
-	Backend    string
+type Fileinput struct {
+	File multipart.File
+	Ext  string
+}
 
-	Cover *CreateCoverInput
+type CoverFileinput struct {
+	Fileinput
 }
 
 type CreateCoverInput struct {
@@ -85,9 +87,6 @@ type ListSongsInput struct {
 func (r CreateSongRequest) Validate() error {
 	if len(r.Title) == 0 || len(r.Title) > 200 {
 		return ErrValidation("title must be 1–200 characters")
-	}
-	if r.Duration < 0 {
-		return ErrValidation("duration must be >= 0")
 	}
 	return nil
 }

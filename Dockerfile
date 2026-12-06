@@ -13,11 +13,11 @@ COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -o /seed ./cmd/seed
 RUN CGO_ENABLED=0 GOOS=linux go build -o /server ./cmd/server
 
-
 # Stage 2: Runtime
 FROM alpine:3.22
 
-RUN apk add --no-cache ca-certificates \
+# ffmpeg provides ffprobe (Alpine has no standalone ffprobe package).
+RUN apk add --no-cache ca-certificates ffmpeg \
     && addgroup -S app \
     && adduser -S app -G app \
     && mkdir -p /data

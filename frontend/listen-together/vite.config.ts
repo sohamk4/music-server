@@ -5,7 +5,7 @@ export default defineConfig({
   plugins: [react()],
 
   server: {
-    host: "0.0.0.0",        // reachable from other machines/tunnels
+    host: "localhost",        // reachable from other machines/tunnels
     port: 5173,
     strictPort: true,
 
@@ -22,11 +22,13 @@ export default defineConfig({
       "/api": {
         target: "http://localhost:8080",
         changeOrigin: true,
+        xfwd: true,
       },
       "/ws": {
         target: "ws://localhost:8080",
         ws: true,
         changeOrigin: true,
+        xfwd: true 
       },
     },
 

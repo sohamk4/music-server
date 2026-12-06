@@ -23,18 +23,25 @@ var upgrader = websocket.Upgrader{
 	CheckOrigin:     func(r *http.Request) bool { return true }, // TODO(prod): allowlist
 }
 
+type TicketStore interface {
+	Issue(userID int64) (string, error)
+	Consume(ticket string) (int64, bool)
+}
+
 type RoomService struct {
 	userRepo    repository.UserRepository
 	seq         atomic.Uint64
 	shutdown    chan struct{}
 	once        sync.Once
 	playbackSvc *PlaybackService
+	tickets     TicketStore
 }
 
-func NewRoomService(userRepo repository.UserRepository) *RoomService {
+func NewRoomService(userRepo repository.UserRepository, tickets TicketStore) *RoomService {
 	return &RoomService{
 		userRepo: userRepo,
 		shutdown: make(chan struct{}),
+		tickets:  tickets,
 	}
 }
 
@@ -57,6 +64,12 @@ func (s *RoomService) HandleRoom(w http.ResponseWriter, r *http.Request) {
 		return
 	default:
 	}
+	ticket := r.URL.Query().Get("ticket")
+	userID, ok := s.tickets.Consume(ticket)
+	if !ok {
+		http.Error(w, `{"error":"invalid or expired ticket"}`, http.StatusUnauthorized)
+		return
+	}
 
 	roomName := r.URL.Query().Get("room")
 	if roomName == "" {
@@ -76,7 +89,7 @@ func (s *RoomService) HandleRoom(w http.ResponseWriter, r *http.Request) {
 		connection:  socket,
 		receive:     make(chan []byte, messageBufferSize),
 		room:        realRoom,
-		name:        fmt.Sprintf("user_%d", s.seq.Add(1)),
+		name:        fmt.Sprintf("user_%d", userID),
 		done:        make(chan struct{}),
 		playbackSvc: s.playbackSvc,
 	}
@@ -85,7 +98,6 @@ func (s *RoomService) HandleRoom(w http.ResponseWriter, r *http.Request) {
 
 	defer func() {
 		realRoom.leave <- client
-		_ = socket.Close()
 	}()
 
 	// Sync-on-join: send current playback state if any.

@@ -8,6 +8,21 @@ export type PlaybackState = {
   server_now?: string;        // RFC3339
 };
 
+export interface Song {
+  id: number;
+  title: string;
+  artist: string;
+  album: string;
+  duration: number;
+  format: string;
+  created_at: string;
+}
+
+export interface SongsResponse {
+  items: Song[];
+  total: number;
+}
+
 export type ChatMessage = {
   type: "chat";
   name?: string;

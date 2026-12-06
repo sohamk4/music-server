@@ -29,7 +29,6 @@ func (r *room) roomroutine() {
 		select {
 		case <-r.shutdown:
 			for c := range r.clients {
-				close(c.receive)
 				_ = c.connection.Close()
 			}
 			r.clients = make(map[*Client]struct{})
@@ -41,7 +40,6 @@ func (r *room) roomroutine() {
 		case client := <-r.leave:
 			if _, ok := r.clients[client]; ok {
 				delete(r.clients, client)
-				close(client.receive)
 				_ = client.connection.Close()
 			}
 
@@ -50,9 +48,7 @@ func (r *room) roomroutine() {
 				select {
 				case client.receive <- msg:
 				default:
-					// slow client — evict
 					delete(r.clients, client)
-					close(client.receive)
 					_ = client.connection.Close()
 				}
 			}

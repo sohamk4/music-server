@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/sohamk4/music-server/internal/platform"
 
@@ -16,12 +17,19 @@ var (
 	ErrDuplicateStorageKey = errors.New("storage_key already exists")
 )
 
+type Querier interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
 type FileStorageRepository interface {
 	Create(ctx context.Context, f *models.FileStorage) (*models.FileStorage, error)
 	CreateTx(ctx context.Context, tx *sql.Tx, f *models.FileStorage) (*models.FileStorage, error)
 	FindByID(ctx context.Context, id int64) (*models.FileStorage, error)
-	FindByStorageKey(ctx context.Context, key string) (*models.FileStorage, error)
-	Delete(ctx context.Context, id int64) error
+	FindByStorageKey(ctx context.Context, tx Querier, key string) (*models.FileStorage, error)
+	Delete(ctx context.Context, tx Querier, id int64) error
+	FindByChecksum(ctx context.Context, tx Querier, checksum string, filter models.FileStorageFilter) (*models.FileStorage, error)
 }
 
 type sqliteFileStorageRepo struct {
@@ -40,12 +48,7 @@ func (r *sqliteFileStorageRepo) CreateTx(ctx context.Context, tx *sql.Tx, f *mod
 	return r.insert(ctx, tx, f)
 }
 
-// insert accepts a querier so it works both inside and outside a transaction.
-type querier interface {
-	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
-}
-
-func (r *sqliteFileStorageRepo) insert(ctx context.Context, q querier, f *models.FileStorage) (*models.FileStorage, error) {
+func (r *sqliteFileStorageRepo) insert(ctx context.Context, q Querier, f *models.FileStorage) (*models.FileStorage, error) {
 	const sql = `
 		INSERT INTO file_storage (storage_key, kind, mime_type, size_bytes, checksum, backend)
 		VALUES (?, ?, ?, ?, ?, ?)
@@ -84,11 +87,79 @@ func (r *sqliteFileStorageRepo) FindByID(ctx context.Context, id int64) (*models
 	return &f, nil
 }
 
-func (r *sqliteFileStorageRepo) FindByStorageKey(ctx context.Context, key string) (*models.FileStorage, error) {
+func (r *sqliteFileStorageRepo) FindByChecksum(
+	ctx context.Context,
+	tx Querier,
+	checksum string,
+	filter models.FileStorageFilter,
+) (*models.FileStorage, error) {
+
+	// Guard: empty checksum is "not computed" — never dedupe on it.
+	// Also avoids the partial-index predicate `checksum <> ''` excluding
+	// every row (which would silently return no match — confusing).
+	if checksum == "" {
+		return nil, nil
+	}
+
+	var (
+		where = []string{"checksum = ?"}
+		args  = []any{checksum}
+	)
+	if filter.Kind != "" {
+		where = append(where, "kind = ?")
+		args = append(args, filter.Kind)
+	}
+	if filter.Backend != "" {
+		where = append(where, "backend = ?")
+		args = append(args, filter.Backend)
+	}
+	if filter.MimeType != "" {
+		where = append(where, "mime_type = ?")
+		args = append(args, filter.MimeType)
+	}
+
+	whereSQL := "WHERE " + strings.Join(where, " AND ")
+
+	// Prefer the most recent row: if duplicates already exist (from before
+	// dedupe was enforced, or a race), the newest is the one whose stored
+	// bytes are most likely still present. `id DESC` matches insertion order
+	// because `id INTEGER PRIMARY KEY AUTOINCREMENT` is monotonic.
+	q := `
+		SELECT id, storage_key, kind, mime_type, size_bytes, checksum, backend, created_at
+		FROM file_storage
+		` + whereSQL + `
+		ORDER BY id DESC
+		LIMIT 1`
+
+	q2 := tx
+	if q2 == nil {
+		q2 = r.db
+	}
+
+	var fs models.FileStorage
+	err := q2.QueryRowContext(ctx, q, args...).Scan(
+		&fs.ID, &fs.StorageKey, &fs.Kind, &fs.MimeType,
+		&fs.SizeBytes, &fs.Checksum, &fs.Backend, &fs.CreatedAt,
+	)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return nil, nil // no dedupe hit — expected, not an error
+	case err != nil:
+		return nil, fmt.Errorf("find file by checksum: %w", err)
+	default:
+		return &fs, nil
+	}
+}
+
+func (r *sqliteFileStorageRepo) FindByStorageKey(ctx context.Context, tx Querier, key string) (*models.FileStorage, error) {
 	const q = `SELECT id, storage_key, kind, mime_type, size_bytes, checksum, backend, created_at
 	           FROM file_storage WHERE storage_key = ?`
 	var f models.FileStorage
-	err := r.db.QueryRowContext(ctx, q, key).Scan(
+	exec := tx
+	if exec == nil {
+		exec = r.db
+	}
+	err := exec.QueryRowContext(ctx, q, key).Scan(
 		&f.ID, &f.StorageKey, &f.Kind, &f.MimeType,
 		&f.SizeBytes, &f.Checksum, &f.Backend, &f.CreatedAt,
 	)
@@ -101,8 +172,12 @@ func (r *sqliteFileStorageRepo) FindByStorageKey(ctx context.Context, key string
 	return &f, nil
 }
 
-func (r *sqliteFileStorageRepo) Delete(ctx context.Context, id int64) error {
-	res, err := r.db.ExecContext(ctx, `DELETE FROM file_storage WHERE id = ?`, id)
+func (r *sqliteFileStorageRepo) Delete(ctx context.Context, tx Querier, id int64) error {
+	exec := tx
+	if exec == nil {
+		exec = r.db
+	}
+	res, err := exec.ExecContext(ctx, `DELETE FROM file_storage WHERE id = ?`, id)
 	if err != nil {
 		return fmt.Errorf("delete file_storage: %w", err)
 	}

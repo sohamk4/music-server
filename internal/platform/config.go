@@ -7,10 +7,12 @@ import (
 )
 
 type Config struct {
-	DBPath    string
-	JWTSecret []byte
-	JWTExpiry time.Duration
-	HTTPAddr  string
+	DBPath      string
+	JWTSecret   []byte
+	JWTExpiry   time.Duration
+	HTTPAddr    string
+	StorageRoot string
+	AppUsername string
 }
 
 func LoadConfig() (Config, error) {
@@ -38,10 +40,22 @@ func LoadConfig() (Config, error) {
 		dbPath = "data/music.db"
 	}
 
+	storageRoot := os.Getenv("MUSIC_DIR")
+	if storageRoot == "" {
+		storageRoot = "/data"
+	}
+
+	appusername := os.Getenv("APP_USERNAME")
+	if appusername == "" {
+		appusername = "admin"
+	}
+
 	return Config{
-		DBPath:    dbPath,
-		JWTSecret: []byte(secret),
-		JWTExpiry: expiry,
-		HTTPAddr:  addr,
+		DBPath:      dbPath,
+		JWTSecret:   []byte(secret),
+		JWTExpiry:   expiry,
+		HTTPAddr:    addr,
+		StorageRoot: storageRoot,
+		AppUsername: appusername,
 	}, nil
 }

@@ -21,9 +21,11 @@ var (
 
 type SongRepository interface {
 	CreateTx(ctx context.Context, tx *sql.Tx, s *models.Song) (*models.Song, error)
+	FindByAudioFileID(ctx context.Context, tx Querier, audioFileID int64) (*models.Song, error)
 	FindByID(ctx context.Context, id int64) (*models.Song, error)
 	FindWithAudio(ctx context.Context, id int64) (*models.Song, *fsmodels.FileStorage, error)
 	Delete(ctx context.Context, id int64) error
+	List(ctx context.Context, artist, album, search string, limit, offset int) ([]models.Song, int, error)
 }
 
 type sqliteSongRepo struct {
@@ -32,6 +34,41 @@ type sqliteSongRepo struct {
 
 func NewSongRepository(db *platform.DB) SongRepository {
 	return &sqliteSongRepo{db: db}
+}
+
+func (r *sqliteSongRepo) FindByAudioFileID(ctx context.Context, tx Querier, audioFileID int64) (*models.Song, error) {
+	const q = `
+		SELECT id, title, artist, album, album_id, audio_file_id, cover_file_id,
+		       duration, format, created_at
+		FROM songs
+		WHERE audio_file_id = ?
+		LIMIT 1`
+	var s models.Song
+	var albumID, coverID sql.NullInt64
+	exec := tx
+	if exec == nil {
+		exec = r.db
+	}
+	err := exec.QueryRowContext(ctx, q, audioFileID).Scan(
+		&s.ID, &s.Title, &s.Artist, &s.Album, &albumID,
+		&s.AudioFileID, &coverID,
+		&s.Duration, &s.Format, &s.CreatedAt,
+	)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return nil, nil
+	case err != nil:
+		return nil, fmt.Errorf("find song by audio_file_id: %w", err)
+	}
+	if albumID.Valid {
+		v := albumID.Int64
+		s.AlbumID = &v
+	}
+	if coverID.Valid {
+		v := coverID.Int64
+		s.CoverFileID = &v
+	}
+	return &s, nil
 }
 
 func (r *sqliteSongRepo) CreateTx(ctx context.Context, tx *sql.Tx, s *models.Song) (*models.Song, error) {
@@ -76,6 +113,117 @@ func (r *sqliteSongRepo) FindByID(ctx context.Context, id int64) (*models.Song, 
 		return nil, fmt.Errorf("find song: %w", err)
 	}
 	return &s, nil
+}
+
+func (r *sqliteSongRepo) List(
+	ctx context.Context,
+	artist, album, search string,
+	limit, offset int,
+) ([]models.Song, int, error) {
+
+	var (
+		where []string
+		args  []any
+	)
+
+	if artist != "" {
+		where = append(where, "s.artist = ?")
+		args = append(args, artist)
+	}
+	if album != "" {
+		where = append(where, "(s.album = ? OR al.title = ?)")
+		args = append(args, album, album)
+	}
+	if search != "" {
+		like := "%" + search + "%"
+		where = append(where,
+			"(s.title LIKE ? OR s.artist LIKE ? OR s.album LIKE ? OR al.title LIKE ?)")
+		args = append(args, like, like, like, like)
+	}
+
+	whereSQL := ""
+	if len(where) > 0 {
+		whereSQL = "WHERE " + strings.Join(where, " AND ")
+	}
+
+	const baseFrom = `
+		FROM songs s
+		JOIN      file_storage af ON af.id = s.audio_file_id
+		LEFT JOIN file_storage cf ON cf.id = s.cover_file_id
+		LEFT JOIN albums       al ON al.id = s.album_id
+		LEFT JOIN file_storage ac ON ac.id = al.cover_file_id
+	`
+
+	// 1) total
+	var total int
+	countSQL := "SELECT COUNT(*) " + baseFrom + " " + whereSQL
+	if err := r.db.QueryRowContext(ctx, countSQL, args...).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("count songs: %w", err)
+	}
+
+	pageArgs := append(append([]any{}, args...), limit, offset)
+	pageSQL := `
+		SELECT
+			s.id,
+			s.title,
+			COALESCE(s.artist, ''),
+			COALESCE(s.album, al.title, ''),
+			s.album_id,
+			COALESCE(s.duration, 0),
+			COALESCE(s.format, ''),
+			s.created_at,
+			af.storage_key,                 -- ← was af.path
+			af.backend,                     -- ← new: how to open the key
+			s.audio_file_id,
+			COALESCE(cf.storage_key, ac.storage_key, '') AS cover_key,
+			s.cover_file_id,
+			al.cover_file_id                AS album_cover_file_id
+		` + baseFrom + whereSQL + `
+		ORDER BY s.created_at DESC, s.id DESC
+		LIMIT ? OFFSET ?`
+
+	rows, err := r.db.QueryContext(ctx, pageSQL, pageArgs...)
+	if err != nil {
+		return nil, 0, fmt.Errorf("query songs: %w", err)
+	}
+	defer rows.Close()
+
+	songs := make([]models.Song, 0, limit)
+	for rows.Next() {
+		var (
+			s            models.Song
+			albumID      sql.NullInt64
+			coverID      sql.NullInt64
+			albumCoverID sql.NullInt64
+		)
+		if err := rows.Scan(
+			&s.ID, &s.Title, &s.Artist,
+			&s.Album, &albumID,
+			&s.Duration, &s.Format,
+			&s.CreatedAt,
+			&s.AudioKey, &s.AudioBackend,
+			&s.AudioFileID,
+			&s.CoverKey,
+			&coverID,
+			&albumCoverID,
+		); err != nil {
+			return nil, 0, fmt.Errorf("scan song: %w", err)
+		}
+		if albumID.Valid {
+			v := albumID.Int64
+			s.AlbumID = &v
+		}
+		if coverID.Valid {
+			v := coverID.Int64
+			s.CoverFileID = &v
+		}
+		songs = append(songs, s)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, fmt.Errorf("iterate songs: %w", err)
+	}
+
+	return songs, total, nil
 }
 
 func (r *sqliteSongRepo) FindWithAudio(ctx context.Context, id int64) (*models.Song, *fsmodels.FileStorage, error) {

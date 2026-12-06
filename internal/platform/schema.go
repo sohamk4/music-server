@@ -100,7 +100,7 @@ CREATE INDEX IF NOT EXISTS idx_file_storage_artwork
 CREATE TABLE IF NOT EXISTS room_playback (
     room_name        TEXT PRIMARY KEY,
     song_id          INTEGER NOT NULL,
-    started_at       TEXT NOT NULL,            -- RFC3339 UTC
+    started_at       TEXT NOT NULL,
     start_offset_ms  INTEGER NOT NULL DEFAULT 0,
     is_playing       INTEGER NOT NULL DEFAULT 1,
     updated_at       TEXT NOT NULL

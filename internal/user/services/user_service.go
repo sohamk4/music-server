@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/sohamk4/music-server/internal/mail"
+	"github.com/sohamk4/music-server/internal/mail/templates"
 	"github.com/sohamk4/music-server/internal/user/models"
 	"golang.org/x/crypto/bcrypt"
 
@@ -29,12 +31,13 @@ type UserService interface {
 }
 
 type userService struct {
-	repo repository.UserRepository
-	cfg  platform.Config
+	repo       repository.UserRepository
+	cfg        platform.Config
+	mailConfig mail.Config
 }
 
-func NewUserService(repo repository.UserRepository, cfg platform.Config) UserService {
-	return &userService{repo: repo, cfg: cfg}
+func NewUserService(repo repository.UserRepository, cfg platform.Config, mailConfig mail.Config) UserService {
+	return &userService{repo: repo, cfg: cfg, mailConfig: mailConfig}
 }
 
 func (s *userService) Register(ctx context.Context, username, email, password string) (*models.User, error) {
@@ -71,6 +74,13 @@ func (s *userService) Register(ctx context.Context, username, email, password st
 		}
 		return nil, fmt.Errorf("create user: %w", err)
 	}
+	tpl, _ := templates.GetRegistrationTemplate()
+	data := templates.RegistrationData{Username: username, Email: email}
+	err = mail.SendMail(s.mailConfig, email, "User Registration", tpl, data)
+	if err != nil {
+		fmt.Printf("Failed to send email: %v\n", err)
+		return nil, errors.New("Failed to send Registration email")
+	}
 	return u, nil
 }
 
@@ -104,6 +114,12 @@ func (s *userService) Login(ctx context.Context, identifier, password string) (*
 	token, err := s.issueToken(u.ID)
 	if err != nil {
 		return nil, "", fmt.Errorf("issue token: %w", err)
+	}
+	if u.Username != s.cfg.AppUsername {
+		err = mail.NotifyDeveloperLogin(s.mailConfig, u.Username, u.Email)
+		if err != nil {
+			fmt.Printf("Failed to send email: %v\n", err)
+		}
 	}
 	return u, token, nil
 }

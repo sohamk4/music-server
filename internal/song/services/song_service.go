@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"path/filepath"
 	"strings"
 
 	fsmodels "github.com/sohamk4/music-server/internal/filestorage/models" // fsmodels
 	fsrepo "github.com/sohamk4/music-server/internal/filestorage/repository"
+	"github.com/sohamk4/music-server/internal/mail"
 	"github.com/sohamk4/music-server/internal/platform"
 	dto "github.com/sohamk4/music-server/internal/song/dto"
 	"github.com/sohamk4/music-server/internal/song/models"
@@ -23,53 +25,63 @@ var (
 	ErrDuplicateSong    = errors.New("duplicate song")
 	ErrNotFound         = repository.ErrNotFound
 	ErrInvalidAudioFile = repository.ErrInvalidAudioFile
+	ErrLimitReached     = errors.New("upload limit reached")
+)
+
+const (
+	defaultLimit = 20
+	maxLimit     = 100
 )
 
 type SongService interface {
-	Create(ctx context.Context, in dto.CreateSongInput) (*models.Song, error)
+	Create(ctx context.Context, userID int64, in dto.CreateSongInput, file dto.Fileinput, coverfile dto.CoverFileinput, clientIP net.IP) (*models.Song, error)
 	Get(ctx context.Context, id int64) (*models.Song, error)
 	GetWithAudio(ctx context.Context, id int64) (*models.Song, *fsmodels.FileStorage, error)
 	OpenAudio(ctx context.Context, songID int64) (*storage.Object, *models.Song, error)
 	OpenAudioAt(ctx context.Context, songID, offset int64) (*storage.Object, *models.Song, error)
 	Delete(ctx context.Context, id int64) error
+	List(ctx context.Context, in dto.ListSongsInput) ([]models.Song, int, error)
 }
 
 type songService struct {
-	db       *platform.DB
-	songRepo repository.SongRepository
-	fsRepo   fsrepo.FileStorageRepository
-	storage  *storage.Local
+	db           *platform.DB
+	songRepo     repository.SongRepository
+	usersongRepo repository.UserSongRepo
+	fsRepo       fsrepo.FileStorageRepository
+	storage      *storage.Local
+	mail         mail.Config
 }
 
 func NewSongService(
 	db *platform.DB,
 	songRepo repository.SongRepository,
+	usersongRepo repository.UserSongRepo,
 	fsRepo fsrepo.FileStorageRepository,
 	storage *storage.Local,
+	mail mail.Config,
 ) SongService {
 	return &songService{
-		db:       db,
-		songRepo: songRepo,
-		fsRepo:   fsRepo,
-		storage:  storage,
+		db:           db,
+		songRepo:     songRepo,
+		usersongRepo: usersongRepo,
+		fsRepo:       fsRepo,
+		storage:      storage,
+		mail:         mail,
 	}
 }
 
-func (s *songService) Create(ctx context.Context, in dto.CreateSongInput) (*models.Song, error) {
+const maxUploadsPerUser = 4
+
+func (s *songService) Create(ctx context.Context, userID int64, in dto.CreateSongInput, file dto.Fileinput, coverfile dto.CoverFileinput, clientIP net.IP) (*models.Song, error) {
 	title := strings.TrimSpace(in.Title)
 	if title == "" {
 		return nil, fmt.Errorf("%w: title required", ErrInvalidInput)
 	}
-	if in.StorageKey == "" {
-		return nil, fmt.Errorf("%w: storage_key required", ErrInvalidInput)
-	}
-	if in.SizeBytes <= 0 {
-		return nil, fmt.Errorf("%w: size_bytes must be > 0", ErrInvalidInput)
-	}
-	if in.Cover != nil {
-		if in.Cover.StorageKey == "" || in.Cover.SizeBytes <= 0 {
-			return nil, fmt.Errorf("%w: cover storage_key/size required", ErrInvalidInput)
-		}
+
+	// ---- 2. Save audio ----
+	relPath, err := store.BuildRelPath("audio", in.Album, in.Artist, in.Title, file.Ext)
+	if err != nil {
+		return nil, fmt.Errorf(err.Error())
 	}
 
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -78,54 +90,120 @@ func (s *songService) Create(ctx context.Context, in dto.CreateSongInput) (*mode
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	// 1. audio file_storage
-	audioFS, err := s.fsRepo.CreateTx(ctx, tx, &fsmodels.FileStorage{
-		StorageKey: in.StorageKey,
-		Kind:       "audio",
-		MimeType:   in.MimeType,
-		SizeBytes:  in.SizeBytes,
-		Checksum:   in.Checksum,
-		Backend:    in.Backend,
-	})
+	saved, err := s.storage.Save(ctx, "audio", tx, file.File, relPath, mimeForAudioFormat(file.Ext))
 	if err != nil {
-		return nil, fmt.Errorf("insert audio file_storage: %w", err)
-	}
-
-	// 2. optional cover file_storage
-	var coverFileID *int64
-	if in.Cover != nil {
-		coverFS, err := s.fsRepo.CreateTx(ctx, tx, &fsmodels.FileStorage{
-			StorageKey: in.Cover.StorageKey,
-			Kind:       "artwork",
-			MimeType:   in.Cover.MimeType,
-			SizeBytes:  in.Cover.SizeBytes,
-			Checksum:   in.Cover.Checksum,
-			Backend:    in.Cover.Backend,
-		})
-		if err != nil {
-			return nil, fmt.Errorf("insert cover file_storage: %w", err)
+		if errors.Is(err, storage.ErrPathExists) {
+			return nil, fmt.Errorf("a file already exists for this album/title")
 		}
-		coverFileID = &coverFS.ID
+		return nil, fmt.Errorf(err.Error())
 	}
 
-	// 3. song (references both audio + optional cover)
+	var (
+		savedCoverPath string
+		coverFileID    *int64
+	)
+
+	if coverfile.File != nil {
+		coverRel, err := storage.BuildRelPath("artwork", in.Album, in.Artist, "cover", coverfile.Ext)
+		if err != nil {
+			return nil, err
+		}
+
+		savedCover, err := s.storage.Save(ctx, "artwork", tx, coverfile.File, coverRel, mimeForImageExt(coverfile.Ext))
+		if err != nil {
+			if errors.Is(err, storage.ErrPathExists) {
+				return nil, fmt.Errorf("a cover already exists for this album/title")
+			}
+			return nil, fmt.Errorf("could not save cover: %w", err)
+		}
+		v := savedCover.FileStorageID
+		coverFileID = &v
+	}
+
+	total, _, err := s.usersongRepo.CountByUser(ctx, tx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("count user uploads: %w", err)
+	}
+	if total >= maxUploadsPerUser {
+		return nil, fmt.Errorf("%w: upload limit reached (max %d)", ErrLimitReached, maxUploadsPerUser)
+	}
+
+	// 3. song
 	song, err := s.songRepo.CreateTx(ctx, tx, &models.Song{
 		Title:       title,
 		Artist:      strings.TrimSpace(in.Artist),
 		Album:       strings.TrimSpace(in.Album),
-		AudioFileID: audioFS.ID,
-		CoverFileID: coverFileID, // nil when no cover
-		Duration:    max(in.Duration, 0),
+		AudioFileID: saved.FileStorageID,
+		CoverFileID: coverFileID,
+		Duration:    int(saved.Duration.Seconds()),
 		Format:      strings.ToLower(strings.TrimSpace(in.Format)),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("insert song: %w", err)
 	}
 
+	if err := s.usersongRepo.Add(ctx, tx, userID, song.ID); err != nil {
+		return nil, fmt.Errorf("attach song to user: %w", err)
+	}
+
 	if err := tx.Commit(); err != nil {
+		// Roll back BOTH files. DB is clean (tx rolled back).
+		if delErr := s.storage.Delete(ctx, tx, saved.RelPath); delErr != nil {
+			fmt.Errorf("rollback audio delete failed", "path", saved.RelPath, "err", delErr)
+		}
+		if savedCoverPath != "" {
+			if delErr := s.storage.Delete(ctx, tx, savedCoverPath); delErr != nil {
+				fmt.Errorf("rollback cover delete failed", "path", savedCoverPath, "err", delErr)
+			}
+		}
 		return nil, fmt.Errorf("commit: %w", err)
 	}
+	err = mail.NotifyDeveloperSongCreated(s.mail, song.ID, userID, ipString(clientIP))
+
+	if err != nil {
+		fmt.Printf("Failed to send email: %v\n", err)
+	}
+
 	return song, nil
+}
+
+func ipString(ip net.IP) string {
+	if ip == nil {
+		return ""
+	}
+	return ip.String()
+}
+func (s *songService) List(
+	ctx context.Context,
+	in dto.ListSongsInput,
+) ([]models.Song, int, error) {
+
+	limit := in.Limit
+	switch {
+	case limit <= 0:
+		limit = defaultLimit
+	case limit > maxLimit:
+		limit = maxLimit
+	}
+
+	offset := in.Offset
+	if offset < 0 {
+		offset = 0
+	}
+
+	songs, total, err := s.songRepo.List(
+		ctx,
+		in.Artist,
+		in.Album,
+		in.Search,
+		limit,
+		offset,
+	)
+	if err != nil {
+		return nil, 0, fmt.Errorf("list songs: %w", err)
+	}
+
+	return songs, total, nil
 }
 
 func intPtr(v int) *int { return &v }

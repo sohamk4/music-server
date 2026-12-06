@@ -4,13 +4,18 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"mime/multipart"
+	"net"
 	"net/http"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
 
 	fsmodels "github.com/sohamk4/music-server/internal/filestorage/models" // fsmodels
+	"github.com/sohamk4/music-server/internal/httpx"
+	"github.com/sohamk4/music-server/internal/middleware"
 
 	dto "github.com/sohamk4/music-server/internal/song/dto"
 	"github.com/sohamk4/music-server/internal/song/models"
@@ -19,10 +24,11 @@ import (
 )
 
 type SongService interface {
-	Create(ctx context.Context, in dto.CreateSongInput) (*models.Song, error)
+	Create(ctx context.Context, userID int64, in dto.CreateSongInput, file dto.Fileinput, coverfile dto.CoverFileinput, clientIP net.IP) (*models.Song, error)
 	Get(ctx context.Context, id int64) (*models.Song, error)
 	GetWithAudio(ctx context.Context, id int64) (*models.Song, *fsmodels.FileStorage, error)
 	Delete(ctx context.Context, id int64) error
+	List(ctx context.Context, in dto.ListSongsInput) ([]models.Song, int, error)
 }
 
 type SongController struct {
@@ -42,7 +48,7 @@ func NewSongController(svc SongService, store *storage.Local, log *slog.Logger) 
 }
 
 func (c *SongController) RegisterRoutes(r chi.Router) {
-	// r.Get("/songs", c.list)
+	r.Get("/songs", c.list)
 	r.Get("/songs/{id}", c.get)
 	r.Post("/songs", c.create)
 	// r.Patch("/songs/{id}", c.update)
@@ -51,30 +57,47 @@ func (c *SongController) RegisterRoutes(r chi.Router) {
 
 // ---- Handlers ----
 
-// func (c *SongController) list(w http.ResponseWriter, r *http.Request) {
-// 	q := r.URL.Query()
-// 	limit, _ := strconv.Atoi(q.Get("limit"))
-// 	offset, _ := strconv.Atoi(q.Get("offset"))
+func parseOptionalInt(v string) (int, bool) {
+	if v == "" {
+		return 0, true
+	}
+	n, err := strconv.Atoi(v)
+	return n, err == nil
+}
 
-// 	songs, total, err := c.svc.List(r.Context(), songsvc.ListSongsInput{
-// 		Artist: q.Get("artist"),
-// 		Album:  q.Get("album"),
-// 		Search: q.Get("q"),
-// 		Limit:  limit,
-// 		Offset: offset,
-// 	})
-// 	if err != nil {
-// 		c.log.Error("list songs", "err", err)
-// 		writeErr(w, http.StatusInternalServerError, "could not list songs")
-// 		return
-// 	}
+func (c *SongController) list(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
 
-// 	items := make([]songdto.SongResponse, 0, len(songs))
-// 	for _, s := range songs {
-// 		items = append(items, toResponse(s))
-// 	}
-// 	writeJSON(w, http.StatusOK, songdto.ListSongsResponse{Items: items, Total: total})
-// }
+	limit, ok := parseOptionalInt(q.Get("limit"))
+	if !ok {
+		writeErr(w, http.StatusBadRequest, "invalid limit")
+		return
+	}
+	offset, ok := parseOptionalInt(q.Get("offset"))
+	if !ok {
+		writeErr(w, http.StatusBadRequest, "invalid offset")
+		return
+	}
+
+	songs, total, err := c.svc.List(r.Context(), dto.ListSongsInput{
+		Artist: q.Get("artist"),
+		Album:  q.Get("album"),
+		Search: q.Get("q"),
+		Limit:  limit,
+		Offset: offset,
+	})
+	if err != nil {
+		c.log.Error("list songs", "err", err)
+		writeErr(w, http.StatusInternalServerError, "could not list songs")
+		return
+	}
+
+	items := make([]dto.SongResponse, 0, len(songs))
+	for _, s := range songs {
+		items = append(items, toResponse(s))
+	}
+	writeJSON(w, http.StatusOK, dto.ListSongsResponse{Items: items, Total: total})
+}
 
 func (c *SongController) get(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r)
@@ -91,6 +114,14 @@ func (c *SongController) get(w http.ResponseWriter, r *http.Request) {
 }
 
 func (c *SongController) create(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserID(r.Context())
+	if !ok {
+		writeErr(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	clientIP := httpx.ClientIP(r)
+
 	// ---- 1. Parse ----
 	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBytes+maxCoverBytes+1<<20)
 	if err := r.ParseMultipartForm(maxFormMemory); err != nil {
@@ -100,18 +131,16 @@ func (c *SongController) create(w http.ResponseWriter, r *http.Request) {
 	defer r.MultipartForm.RemoveAll()
 
 	req := dto.CreateSongRequest{
-		Title:    strings.TrimSpace(r.FormValue("title")),
-		Artist:   strings.TrimSpace(r.FormValue("artist")),
-		Album:    strings.TrimSpace(r.FormValue("album")),
-		Format:   strings.TrimSpace(r.FormValue("format")),
-		Duration: atoiSafe(r.FormValue("duration")),
+		Title:  strings.TrimSpace(r.FormValue("title")),
+		Artist: strings.TrimSpace(r.FormValue("artist")),
+		Album:  strings.TrimSpace(r.FormValue("album")),
+		Format: strings.TrimSpace(r.FormValue("format")),
 	}
 	if err := req.Validate(); err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
-	// ---- audio ----
 	file, header, err := r.FormFile("file")
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, "file field is required")
@@ -137,110 +166,64 @@ func (c *SongController) create(w http.ResponseWriter, r *http.Request) {
 		req.Format = strings.TrimPrefix(ext, ".")
 	}
 
-	// ---- 2. Save audio ----
-	relPath, err := storage.BuildRelPath("audio", req.Album, req.Artist, req.Title, ext)
-	if err != nil {
-		writeErr(w, http.StatusBadRequest, err.Error())
-		return
-	}
+	var (
+		coverFile   multipart.File
+		coverHeader *multipart.FileHeader
+		imgExt      string
+	)
 
-	saved, err := c.storage.Save(r.Context(), file, relPath)
-	if err != nil {
-		if errors.Is(err, storage.ErrPathExists) {
-			writeErr(w, http.StatusConflict, "a file already exists for this album/title")
-			return
-		}
-		c.log.Error("save audio", "err", err, "path", relPath)
-		writeErr(w, http.StatusBadRequest, "could not save audio")
-		return
-	}
-
-	// ---- 3. Optional cover ----
-	var coverInput *dto.CreateCoverInput
-	var savedCoverPath string
-
-	if coverFile, coverHeader, cerr := r.FormFile("cover"); cerr == nil {
+	if cf, ch, cerr := r.FormFile("cover"); cerr == nil {
+		coverFile = cf
+		coverHeader = ch
 		defer coverFile.Close()
 
 		if coverHeader.Size <= 0 {
-			_ = c.storage.Delete(saved.RelPath)
 			writeErr(w, http.StatusBadRequest, "empty cover file")
 			return
 		}
 		if coverHeader.Size > maxCoverBytes {
-			_ = c.storage.Delete(saved.RelPath)
 			writeErr(w, http.StatusRequestEntityTooLarge, "cover too large")
 			return
 		}
 
-		imgExt := strings.ToLower(filepath.Ext(coverHeader.Filename))
+		imgExt = strings.ToLower(filepath.Ext(coverHeader.Filename))
 		if !isAllowedImageExt(imgExt) {
-			_ = c.storage.Delete(saved.RelPath)
 			writeErr(w, http.StatusBadRequest, "cover must be jpg/png/webp/gif")
 			return
 		}
-
-		coverRel, err := storage.BuildRelPath("artwork", req.Album, req.Artist, "cover", imgExt)
-		if err != nil {
-			_ = c.storage.Delete(saved.RelPath)
-			writeErr(w, http.StatusBadRequest, err.Error())
-			return
-		}
-
-		savedCover, err := c.storage.Save(r.Context(), coverFile, coverRel)
-		if err != nil {
-			_ = c.storage.Delete(saved.RelPath)
-			if errors.Is(err, storage.ErrPathExists) {
-				writeErr(w, http.StatusConflict, "a cover already exists for this album/title")
-				return
-			}
-			c.log.Error("save cover", "err", err, "path", coverRel)
-			writeErr(w, http.StatusBadRequest, "could not save cover")
-			return
-		}
-		savedCoverPath = savedCover.RelPath
-
-		coverInput = &dto.CreateCoverInput{
-			StorageKey: savedCover.RelPath,
-			SizeBytes:  savedCover.Size,
-			Checksum:   savedCover.Checksum,
-			MimeType:   mimeForImageFormat(imgExt),
-			Backend:    "local",
-		}
 	} else if !errors.Is(cerr, http.ErrMissingFile) {
-		_ = c.storage.Delete(saved.RelPath)
 		writeErr(w, http.StatusBadRequest, "invalid cover field")
 		return
 	}
-
 	// ---- 4. Persist (audio + song + optional cover in one tx) ----
-	song, err := c.svc.Create(r.Context(), dto.CreateSongInput{
-		Title:      req.Title,
-		Artist:     req.Artist,
-		Album:      req.Album,
-		Duration:   req.Duration,
-		Format:     req.Format,
-		StorageKey: saved.RelPath,
-		SizeBytes:  saved.Size,
-		Checksum:   saved.Checksum,
-		MimeType:   mimeForAudioFormat(req.Format),
-		Backend:    "local",
-		Cover:      coverInput,
-	})
+	song, err := c.svc.Create(r.Context(), userID, dto.CreateSongInput{
+		Title:  req.Title,
+		Artist: req.Artist,
+		Album:  req.Album,
+		Format: req.Format,
+	}, dto.Fileinput{
+		File: file,
+		Ext:  ext,
+	}, dto.CoverFileinput{
+		Fileinput: dto.Fileinput{
+			File: coverFile,
+			Ext:  imgExt,
+		},
+	}, clientIP)
 	if err != nil {
-		// Roll back BOTH files. DB is clean (tx rolled back).
-		if delErr := c.storage.Delete(saved.RelPath); delErr != nil {
-			c.log.Error("rollback audio delete failed", "path", saved.RelPath, "err", delErr)
-		}
-		if savedCoverPath != "" {
-			if delErr := c.storage.Delete(savedCoverPath); delErr != nil {
-				c.log.Error("rollback cover delete failed", "path", savedCoverPath, "err", delErr)
-			}
-		}
+		// fmt.Println(saved)
+		// // Roll back BOTH files. DB is clean (tx rolled back).
+		// if delErr := c.storage.Delete(r.Context(), saved.RelPath); delErr != nil {
+		// 	c.log.Error("rollback audio delete failed", "path", saved.RelPath, "err", delErr)
+		// }
+		// if savedCoverPath != "" {
+		// 	if delErr := c.storage.Delete(r.Context(), savedCoverPath); delErr != nil {
+		// 		c.log.Error("rollback cover delete failed", "path", savedCoverPath, "err", delErr)
+		// 	}
+		// }
 		c.handleServiceErr(w, err)
 		return
 	}
-
 	writeJSON(w, http.StatusCreated, toResponse(*song))
 }
 

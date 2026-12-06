@@ -26,15 +26,22 @@ var upgrader = websocket.Upgrader{
 	},
 }
 
+type TicketStore interface {
+	Issue(userID int64) (string, error)
+	Consume(ticket string) (int64, bool)
+}
+
 type RoomService struct {
 	userRepo repository.UserRepository
 	seq      atomic.Uint64
+	tickets  TicketStore
 	shutdown chan struct{}
 }
 
-func NewRoomserivce(userRepo repository.UserRepository) *RoomService {
+func NewRoomserivce(userRepo repository.UserRepository, tickets TicketStore) *RoomService {
 	return &RoomService{
 		userRepo: userRepo,
+		tickets:  tickets,
 	}
 }
 

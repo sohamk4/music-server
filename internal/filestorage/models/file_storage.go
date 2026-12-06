@@ -12,3 +12,9 @@ type FileStorage struct {
 	Backend    string    `json:"backend"` // local | s3 | minio
 	CreatedAt  time.Time `json:"created_at"`
 }
+
+type FileStorageFilter struct {
+	Kind     string // optional: "audio" | "lyrics" | "artwork" | "other"
+	Backend  string // optional: "local" | "s3" | "minio"
+	MimeType string // optional
+}

@@ -197,6 +197,9 @@ func (c *Client) writeMessages() {
 			}
 
 		case <-c.done:
+			_ = c.connection.SetWriteDeadline(time.Now().Add(writeWait))
+			_ = c.connection.WriteMessage(websocket.CloseMessage,
+				websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""))
 			return
 		}
 	}

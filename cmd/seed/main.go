@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
+	"github.com/sohamk4/music-server/internal/mail"
 	"github.com/sohamk4/music-server/internal/platform"
 
 	"github.com/sohamk4/music-server/internal/user/repository"
@@ -54,9 +55,15 @@ func run() error {
 	if err := platform.ApplySchema(ctx, db); err != nil {
 		return fmt.Errorf("schema: %w", err)
 	}
-
+	mailCfg := mail.Config{
+		Host:     os.Getenv("SMTP_HOST"),
+		Port:     587,
+		Username: os.Getenv("EMAIL_USER"),
+		Password: os.Getenv("EMAIL_PASSWORD"),
+		From:     os.Getenv("EMAIL_USER"),
+	}
 	repo := repository.NewUserRepository(db)
-	svc := services.NewUserService(repo, cfg)
+	svc := services.NewUserService(repo, cfg, mailCfg)
 
 	if existing, err := repo.FindByUsername(ctx, *username); err == nil {
 		logger.Info("user already exists, skipping",

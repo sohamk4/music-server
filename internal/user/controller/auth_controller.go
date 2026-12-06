@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/sohamk4/music-server/internal/middleware"
 	"github.com/sohamk4/music-server/internal/user/models"
 	"github.com/sohamk4/music-server/internal/user/services"
 
@@ -14,8 +15,14 @@ import (
 )
 
 type AuthController struct {
-	svc UserService
-	log *slog.Logger
+	svc     UserService
+	log     *slog.Logger
+	tickets TicketStore
+}
+
+type TicketStore interface {
+	Issue(userID int64) (string, error)
+	Consume(ticket string) (int64, bool)
 }
 
 // Narrow interface so the controller only sees what it needs.
@@ -24,8 +31,25 @@ type UserService interface {
 	Login(ctx context.Context, identifier, password string) (*models.User, string, error)
 }
 
-func NewAuthController(svc UserService, log *slog.Logger) *AuthController {
-	return &AuthController{svc: svc, log: log}
+func NewAuthController(svc UserService, log *slog.Logger, tickets TicketStore) *AuthController {
+	return &AuthController{svc: svc, log: log, tickets: tickets}
+}
+
+func (h *AuthController) IssueWSTicket(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserID(r.Context())
+	if !ok {
+		http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
+		return
+	}
+
+	ticket, err := h.tickets.Issue(userID)
+	if err != nil {
+		http.Error(w, `{"error":"internal"}`, http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{"ticket": ticket})
 }
 
 func (c *AuthController) Register(w http.ResponseWriter, r *http.Request) {
