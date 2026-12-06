@@ -269,7 +269,11 @@ function ListenRoom() {
 
       {showJoin && (
         <button id="join-btn" className="visible" onClick={onJoin}>
-          â–¶ Join listening
+          <img
+            className="brand-mark"
+            src="/favicon.png"
+            alt="Music Player"
+          /> Join listening
         </button>
       )}
 
