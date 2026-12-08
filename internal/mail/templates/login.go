@@ -3,11 +3,12 @@ package templates
 import "html/template"
 
 type LoginData struct {
-	Username string
-	Email    string
+	Username  string
+	Email     string
+	IPAddress string
 }
 
-const LoginTemplate = `
+const LoginTemplate = ` 
 <!DOCTYPE html>
 <html>
 <head>
@@ -32,6 +33,10 @@ const LoginTemplate = `
 
         <p style="color:#52525b;">
             <strong>Email:</strong> {{.Email}}
+        </p>
+
+        <p style="color:#52525b;">
+            <strong>IP Address:</strong> {{.IPAddress}}
         </p>
 
         <p style="color:#71717a; font-size:13px; margin-top:30px;">

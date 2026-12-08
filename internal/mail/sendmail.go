@@ -48,15 +48,16 @@ func SendMail(cfg Config, to string, subject string, tpl *template.Template, dat
 	return client.DialAndSend(m)
 }
 
-func NotifyDeveloperLogin(cfg Config, username, email string) error {
+func NotifyDeveloperLogin(cfg Config, username, email string, IPAddress string) error {
 	tpl, err := templates.GetLoginTemplate()
 	if err != nil {
 		return err
 	}
 
 	data := templates.LoginData{
-		Username: username,
-		Email:    email,
+		Username:  username,
+		Email:     email,
+		IPAddress: IPAddress,
 	}
 
 	return SendMail(

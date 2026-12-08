@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 
+	"github.com/sohamk4/music-server/internal/httpx"
 	"github.com/sohamk4/music-server/internal/middleware"
 	"github.com/sohamk4/music-server/internal/user/models"
 	"github.com/sohamk4/music-server/internal/user/services"
@@ -28,7 +30,7 @@ type TicketStore interface {
 // Narrow interface so the controller only sees what it needs.
 type UserService interface {
 	Register(ctx context.Context, username, email, password string) (*models.User, error)
-	Login(ctx context.Context, identifier, password string) (*models.User, string, error)
+	Login(ctx context.Context, identifier, password string, clientIP net.IP) (*models.User, string, error)
 }
 
 func NewAuthController(svc UserService, log *slog.Logger, tickets TicketStore) *AuthController {
@@ -99,8 +101,9 @@ func (c *AuthController) Login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	clientIP := httpx.ClientIP(r)
 
-	u, token, err := c.svc.Login(r.Context(), req.Username, req.Password)
+	u, token, err := c.svc.Login(r.Context(), req.Username, req.Password, clientIP)
 	if err != nil {
 		if errors.Is(err, services.ErrInvalidCredentials) {
 			writeError(w, http.StatusUnauthorized, "invalid username or password")

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"strings"
 	"time"
 
@@ -26,7 +27,7 @@ var (
 
 type UserService interface {
 	Register(ctx context.Context, username, email, password string) (*models.User, error)
-	Login(ctx context.Context, identifier, password string) (*models.User, string, error)
+	Login(ctx context.Context, identifier, password string, clientIP net.IP) (*models.User, string, error)
 	ParseToken(token string) (int64, error)
 }
 
@@ -84,7 +85,14 @@ func (s *userService) Register(ctx context.Context, username, email, password st
 	return u, nil
 }
 
-func (s *userService) Login(ctx context.Context, identifier, password string) (*models.User, string, error) {
+func ipString(ip net.IP) string {
+	if ip == nil {
+		return ""
+	}
+	return ip.String()
+}
+
+func (s *userService) Login(ctx context.Context, identifier, password string, clientIP net.IP) (*models.User, string, error) {
 	identifier = strings.TrimSpace(strings.ToLower(identifier))
 
 	var (
@@ -116,7 +124,7 @@ func (s *userService) Login(ctx context.Context, identifier, password string) (*
 		return nil, "", fmt.Errorf("issue token: %w", err)
 	}
 	if u.Username != s.cfg.AppUsername {
-		err = mail.NotifyDeveloperLogin(s.mailConfig, u.Username, u.Email)
+		err = mail.NotifyDeveloperLogin(s.mailConfig, u.Username, u.Email, ipString(clientIP))
 		if err != nil {
 			fmt.Printf("Failed to send email: %v\n", err)
 		}
