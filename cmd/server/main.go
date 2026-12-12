@@ -32,6 +32,7 @@ import (
 
 	fsrepo "github.com/sohamk4/music-server/internal/filestorage/repository"
 
+	musicprovider "github.com/sohamk4/music-server/internal/musicprovider"
 	wes "github.com/sohamk4/music-server/internal/playback/services"
 )
 
@@ -53,6 +54,12 @@ func main() {
 		os.Exit(1)
 	}
 	defer closeDB()
+
+	provider, err := musicprovider.New(cfg.MusicGrpcAddr)
+	if err != nil {
+		logger.Error("music provider:", err)
+	}
+	defer provider.Close()
 
 	// server start ensures tables exist
 	if err := platform.ApplySchema(ctx, db); err != nil {
@@ -90,7 +97,7 @@ func main() {
 
 	songRepo := songrepo.NewSongRepository(db)
 	usersongRepo := songrepo.NewUserSongRepo(db)
-	songSvc := songsvc.NewSongService(db, songRepo, usersongRepo, filestoreagerepo, store, mailCfg)
+	songSvc := songsvc.NewSongService(db, songRepo, usersongRepo, filestoreagerepo, store, mailCfg, provider)
 	songCtrl := songcontroller.NewSongController(songSvc, store, logger)
 	streamCtrl := songcontroller.NewStreamController(songSvc, logger)
 

@@ -12,11 +12,14 @@ import (
 	"strings"
 
 	"github.com/go-chi/chi/v5"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	fsmodels "github.com/sohamk4/music-server/internal/filestorage/models" // fsmodels
 	"github.com/sohamk4/music-server/internal/httpx"
 	"github.com/sohamk4/music-server/internal/middleware"
 
+	musicpbdto "github.com/sohamk4/music-server/internal/musicprovider/dto"
 	dto "github.com/sohamk4/music-server/internal/song/dto"
 	"github.com/sohamk4/music-server/internal/song/models"
 	songsvc "github.com/sohamk4/music-server/internal/song/services"
@@ -29,6 +32,10 @@ type SongService interface {
 	GetWithAudio(ctx context.Context, id int64) (*models.Song, *fsmodels.FileStorage, error)
 	Delete(ctx context.Context, id int64) error
 	List(ctx context.Context, in dto.ListSongsInput) ([]models.Song, int, error)
+	SearchRemote(ctx context.Context, query string, limit int32) ([]musicpbdto.Song, error)
+	GetRemoteSong(ctx context.Context, videoID string) (*musicpbdto.Song, error)
+	SearchLyrics(ctx context.Context, query string) ([]musicpbdto.LyricsSearchResult, error)
+	GetLyric(ctx context.Context, id int64) (*musicpbdto.Lyrics, error)
 }
 
 type SongController struct {
@@ -49,6 +56,9 @@ func NewSongController(svc SongService, store *storage.Local, log *slog.Logger) 
 
 func (c *SongController) RegisterRoutes(r chi.Router) {
 	r.Get("/songs", c.list)
+	r.Get("/songs/search", c.SearchRemote)
+	r.Get("/lyrics/search", c.SearchLyrics)
+	r.Get("/lyrics/{id}", c.GetLyric)
 	r.Get("/songs/{id}", c.get)
 	r.Post("/songs", c.create)
 	// r.Patch("/songs/{id}", c.update)
@@ -281,4 +291,87 @@ func (c *SongController) handleServiceErr(w http.ResponseWriter, err error) {
 		c.log.Error("song handler", "err", err)
 		writeErr(w, http.StatusInternalServerError, "internal error")
 	}
+}
+
+func (c *SongController) SearchRemote(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query().Get("q")
+	if query == "" {
+		writeErr(w, http.StatusBadRequest, "q is required")
+		return
+	}
+	limit := int32(10)
+	if l := r.URL.Query().Get("limit"); l != "" {
+		if n, err := strconv.Atoi(l); err == nil && n >= 1 && n <= 30 {
+			limit = int32(n)
+		}
+	}
+
+	songs, err := c.svc.SearchRemote(r.Context(), query, limit)
+	if err != nil {
+		c.log.Error("remote search failed", "err", err)
+		writeErr(w, http.StatusBadGateway, "upstream music provider unavailable")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"query":   query,
+		"results": songs,
+	})
+}
+
+func (c *SongController) GetLyric(w http.ResponseWriter, r *http.Request) {
+	idStr := chi.URLParam(r, "id")
+	id, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid lyric id")
+		return
+	}
+	lyric, err := c.svc.GetLyric(r.Context(), id)
+	if err != nil {
+		if status.Code(err) == codes.NotFound {
+			writeErr(w, http.StatusNotFound, "lyric not found")
+			return
+		}
+		c.log.Error("get lyric failed", "err", err)
+		writeErr(w, http.StatusBadGateway, "lyric provider error")
+		return
+	}
+	writeJSON(w, http.StatusOK, lyric)
+}
+
+func (c *SongController) SearchLyrics(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query().Get("q")
+	if query == "" {
+		writeErr(w, http.StatusBadRequest, "query parameter 'q' is required")
+		return
+	}
+	if len(query) > 200 {
+		writeErr(w, http.StatusBadRequest, "'q' must be <= 200 characters")
+		return
+	}
+
+	results, err := c.svc.SearchLyrics(r.Context(), query)
+	if err != nil {
+		switch status.Code(err) {
+		case codes.NotFound:
+			writeErr(w, http.StatusNotFound, "no lyrics found")
+		case codes.InvalidArgument:
+			writeErr(w, http.StatusBadRequest, "invalid query")
+		case codes.Unavailable:
+			c.log.Warn("lyrics provider unavailable", "err", err)
+			writeErr(w, http.StatusServiceUnavailable, "lyrics provider temporarily unavailable")
+		case codes.DeadlineExceeded:
+			c.log.Warn("lyrics provider timeout", "err", err)
+			writeErr(w, http.StatusGatewayTimeout, "lyrics provider timed out")
+		default:
+			c.log.Error("search lyrics failed", "err", err, "query", query)
+			writeErr(w, http.StatusBadGateway, "upstream error")
+		}
+		return
+	}
+
+	writeJSON(w, http.StatusOK, musicpbdto.SearchLyricsResponse{
+		Query:   query,
+		Count:   len(results),
+		Results: results,
+	})
 }

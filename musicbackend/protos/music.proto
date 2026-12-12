@@ -1,0 +1,103 @@
+syntax = "proto3";
+
+package music;
+
+option go_package = "github.com/sohamk4/music-server/internal/musicprovider/musicpb;musicpb";
+
+message Artist {
+  string name = 1;
+  string id   = 2;
+}
+
+message Album {
+  string name = 1;
+  string id   = 2;
+}
+
+message Thumbnail {
+  string url    = 1;
+  int32  width  = 2;
+  int32  height = 3;
+}
+
+message Song {
+  string id              = 1;   
+  string video_id        = 2;
+  string title           = 3;
+  string artist          = 4;   
+  repeated Artist artists = 5;
+  Album  album           = 6;   
+  int32  duration        = 7;   
+  string duration_str    = 8;   
+  int64  view_count      = 9;
+  string view_count_str  = 10;  
+  bool   is_explicit     = 11;
+  string category        = 12;
+  string result_type     = 13;
+  string video_type      = 14;
+  bool   is_available    = 15;
+  int32  year            = 16;
+  string thumbnail       = 17;  
+  repeated Thumbnail thumbnails = 18;
+  string link            = 19;
+}
+
+//  Songs service
+
+
+service SongsService {
+  rpc ScrapeSongs (ScrapeSongsRequest) returns (ScrapeSongsResponse);
+  rpc GetSongById  (GetSongByIdRequest)  returns (Song);
+}
+
+message ScrapeSongsRequest {
+  string query = 1;
+  int32  limit = 2; 
+}
+
+message ScrapeSongsResponse {
+  string query = 1;
+  int32  limit = 2;
+  repeated Song songs = 3;
+}
+
+message GetSongByIdRequest {
+  string video_id = 1;
+}
+//  Lyrics service
+
+service LyricsService {
+  rpc SearchLyrics (SearchRequest)    returns (SearchResponse);
+  rpc GetLyricById (GetLyricRequest)  returns (LyricResponse);
+}
+
+message SearchRequest {
+  string query = 1;
+}
+
+message SearchResult {
+  int64  id           = 1;
+  string name         = 2;
+  string artist       = 3;
+  string album_name   = 4;
+  double match_score  = 5;
+}
+
+message SearchResponse {
+  repeated SearchResult results = 1;
+}
+
+message GetLyricRequest {
+  int64 lyric_id = 1;
+}
+
+message LyricResponse {
+  int64  id            = 1;
+  string track_name    = 2;
+  string artist_name   = 3;
+  string album_name    = 4;
+  string plain_lyrics  = 5;
+  string synced_lyrics = 6;
+  double duration      = 7;
+  bool   instrumental  = 8;
+}

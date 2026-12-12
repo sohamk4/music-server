@@ -3,6 +3,39 @@ version: "3.8"
 
 services:
 
+  musicbackend:
+    image: musicbackend:latest
+    networks:
+      - music-network
+    environment:
+      GRPC_ADDR: ":50051"
+      LOG_LEVEL: "INFO"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import socket,sys; s=socket.socket(); s.settimeout(3); sys.exit(0 if s.connect_ex(('127.0.0.1',50051))==0 else 1)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+      update_config:
+        parallelism: 1
+        order: stop-first
+        delay: 10s
+      resources:
+        limits:
+          memory: 256M
+        reservations:
+          memory: 64M
+    stop_grace_period: 15s
+
   music-server:
     image: music-server:latest
 
@@ -13,6 +46,7 @@ services:
       HTTP_ADDR: ":8080"
       DB_PATH: "/data/music.db"
       MUSIC_DIR: "/data"
+      MUSIC_GRPC_ADDR: "musicbackend:50051"
 
     volumes:
       - type: bind
@@ -24,6 +58,8 @@ services:
 
     networks:
       - music-network
+    depends_on:
+      - musicbackend  
 
     deploy:
       replicas: 1

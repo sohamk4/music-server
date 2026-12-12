@@ -12,6 +12,8 @@ import (
 	fsmodels "github.com/sohamk4/music-server/internal/filestorage/models" // fsmodels
 	fsrepo "github.com/sohamk4/music-server/internal/filestorage/repository"
 	"github.com/sohamk4/music-server/internal/mail"
+	"github.com/sohamk4/music-server/internal/musicprovider"
+	musicpbdto "github.com/sohamk4/music-server/internal/musicprovider/dto"
 	"github.com/sohamk4/music-server/internal/platform"
 	dto "github.com/sohamk4/music-server/internal/song/dto"
 	"github.com/sohamk4/music-server/internal/song/models"
@@ -41,6 +43,10 @@ type SongService interface {
 	OpenAudioAt(ctx context.Context, songID, offset int64) (*storage.Object, *models.Song, error)
 	Delete(ctx context.Context, id int64) error
 	List(ctx context.Context, in dto.ListSongsInput) ([]models.Song, int, error)
+	SearchRemote(ctx context.Context, query string, limit int32) ([]musicpbdto.Song, error)
+	GetRemoteSong(ctx context.Context, videoID string) (*musicpbdto.Song, error)
+	SearchLyrics(ctx context.Context, query string) ([]musicpbdto.LyricsSearchResult, error)
+	GetLyric(ctx context.Context, id int64) (*musicpbdto.Lyrics, error)
 }
 
 type songService struct {
@@ -49,6 +55,7 @@ type songService struct {
 	usersongRepo repository.UserSongRepo
 	fsRepo       fsrepo.FileStorageRepository
 	storage      *storage.Local
+	provider     *musicprovider.Provider
 	mail         mail.Config
 }
 
@@ -59,6 +66,7 @@ func NewSongService(
 	fsRepo fsrepo.FileStorageRepository,
 	storage *storage.Local,
 	mail mail.Config,
+	provider *musicprovider.Provider,
 ) SongService {
 	return &songService{
 		db:           db,
@@ -66,6 +74,7 @@ func NewSongService(
 		usersongRepo: usersongRepo,
 		fsRepo:       fsRepo,
 		storage:      storage,
+		provider:     provider,
 		mail:         mail,
 	}
 }
@@ -274,4 +283,45 @@ func sanitizePath(p string) (string, error) {
 
 func (s *songService) BuildFilePath(kind, album, artist, title, ext string) (string, error) {
 	return store.BuildRelPath(kind, album, artist, title, ext)
+}
+
+func (s *songService) SearchRemote(ctx context.Context, query string, limit int32) ([]musicpbdto.Song, error) {
+	if s.provider == nil {
+		return nil, errors.New("music provider not configured")
+	}
+	return s.provider.ScrapeSongs(ctx, query, limit)
+}
+
+func (s *songService) GetRemoteSong(ctx context.Context, videoID string) (*musicpbdto.Song, error) {
+	return s.provider.GetSongByID(ctx, videoID)
+}
+
+func (s *songService) SearchLyrics(ctx context.Context, query string) ([]musicpbdto.LyricsSearchResult, error) {
+	if s.provider == nil {
+		return nil, errors.New("music provider not configured")
+	}
+
+	raw, err := s.provider.SearchLyrics(ctx, query) // returns []*musicpb.SearchResult
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]musicpbdto.LyricsSearchResult, 0, len(raw))
+	for _, r := range raw {
+		if r == nil {
+			continue
+		}
+		out = append(out, musicpbdto.LyricsSearchResult{
+			ID:         r.Id,
+			Name:       r.Name,
+			Artist:     r.Artist,
+			AlbumName:  r.AlbumName,
+			MatchScore: r.MatchScore,
+		})
+	}
+	return out, nil
+}
+
+func (s *songService) GetLyric(ctx context.Context, id int64) (*musicpbdto.Lyrics, error) {
+	return s.provider.GetLyricByID(ctx, id)
 }

@@ -1,0 +1,82 @@
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+*.egg
+.eggs/
+
+# ---------- Virtual environments ----------
+.venv/
+venv/
+env/
+ENV/
+.python-version
+
+# ---------- uv ----------
+# uv.lock is COMMITTED (reproducible builds).
+# These are uv's local cache dirs, not the lockfile.
+.uv/
+uv-cache/
+
+# ---------- Test / coverage / lint caches ----------
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+.ruff_cache/
+.mypy_cache/
+.pyright/
+.hypothesis/
+
+# ---------- gRPC generated stubs ----------
+# If you COMMIT stubs (your current setup), DO NOT ignore these.
+# If you switch to build-time generation, uncomment the 3 lines below:
+# src/music_pb/music_pb2.py
+# src/music_pb/music_pb2_grpc.py
+# src/music_pb/__pycache__/
+
+# ---------- IDE / editor ----------
+.vscode/
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*~
+
+# ---------- OS ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------- Env & secrets ----------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+
+# ---------- Logs & runtime ----------
+*.log
+logs/
+tmp/
+temp/
+
+# ---------- Docker / build artifacts ----------
+# Dockerfile IS committed; ignore only local image tarballs etc.
+*.tar
+*.tar.gz
+
+# ---------- Local data (if you ever mount/copy) ----------
+data/
+*.db
+*.sqlite
+*.sqlite3

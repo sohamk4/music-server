@@ -1,0 +1,6 @@
+fastapi>=0.115
+uvicorn[standard]>=0.32
+ytmusicapi>=1.8
+yt-dlp>=2024.12.13
+httpx>=0.28
+anyio>=4.6

@@ -7,12 +7,13 @@ import (
 )
 
 type Config struct {
-	DBPath      string
-	JWTSecret   []byte
-	JWTExpiry   time.Duration
-	HTTPAddr    string
-	StorageRoot string
-	AppUsername string
+	DBPath        string
+	JWTSecret     []byte
+	JWTExpiry     time.Duration
+	HTTPAddr      string
+	StorageRoot   string
+	AppUsername   string
+	MusicGrpcAddr string
 }
 
 func LoadConfig() (Config, error) {
@@ -50,12 +51,18 @@ func LoadConfig() (Config, error) {
 		appusername = "admin"
 	}
 
+	musicgrpcaddr := os.Getenv("MUSIC_GRPC_ADDR")
+	if musicgrpcaddr == "" {
+		musicgrpcaddr = "127.0.0.1:50051"
+	}
+
 	return Config{
-		DBPath:      dbPath,
-		JWTSecret:   []byte(secret),
-		JWTExpiry:   expiry,
-		HTTPAddr:    addr,
-		StorageRoot: storageRoot,
-		AppUsername: appusername,
+		DBPath:        dbPath,
+		JWTSecret:     []byte(secret),
+		JWTExpiry:     expiry,
+		HTTPAddr:      addr,
+		StorageRoot:   storageRoot,
+		AppUsername:   appusername,
+		MusicGrpcAddr: musicgrpcaddr,
 	}, nil
 }
