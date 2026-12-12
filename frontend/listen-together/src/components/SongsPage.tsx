@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { API_BASE } from "../lib/config";
 import type { Song, SongsResponse } from "../lib/types";
+import { Header } from "./Header";
 
 const PAGE_SIZE = 10;
 
@@ -128,22 +129,7 @@ export function SongsPage() {
 
   return (
     <main className="library-page">
-      <header className="library-header">
-        <Link className="upload-brand" to="/listen">
-          <img
-            className="brand-mark"
-            src="/favicon.png"
-            alt="Music Player"
-          />
-          Listen Together
-        </Link>
-        <nav aria-label="Main navigation">
-          <Link className="library-nav-link active" to="/songs">Music library</Link>
-          <Link className="library-nav-link" to="/listen">Listening room</Link>
-          <Link className="library-upload-link" to="/upload">＋ Upload music</Link>
-          <button className="library-logout" type="button" onClick={() => { logout(); navigate("/login", { replace: true }); }}>Log out</button>
-        </nav>
-      </header>
+      <Header active="songs" />
 
       <section className="library-content">
         <div className="library-title-row">

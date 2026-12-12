@@ -1,5 +1,7 @@
+import asyncio
 import re
 import signal
+import sys
 import grpc
 import httpx
 import anyio
@@ -239,14 +241,29 @@ async def serve(port: int = 50051):
     print(f"gRPC music server on :{port}")
 
     stop = asyncio.Event()
-    loop = asyncio.get_running_loop()
-    for sig in (signal.SIGTERM, signal.SIGINT):
-        loop.add_signal_handler(sig, stop.set)
 
-    await stop.wait()
-    print("shutting down...")
-    await server.stop(grace=10) 
+    def _request_stop(*_):
+        stop.set()
+
+    if sys.platform != "win32":
+        loop = asyncio.get_running_loop()
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            try:
+                loop.add_signal_handler(sig, _request_stop)
+            except NotImplementedError:
+                # Fallback in case the loop type still refuses (rare)
+                signal.signal(sig, lambda s, f: _request_stop())
+
+    try:
+        await stop.wait()
+    except asyncio.CancelledError:
+        pass
+    finally:
+        await server.stop(grace=5.0)
+
 
 if __name__ == "__main__":
-    import asyncio
-    asyncio.run(serve())
+    try:
+        asyncio.run(serve())
+    except KeyboardInterrupt:
+        pass

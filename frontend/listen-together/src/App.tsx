@@ -1,5 +1,5 @@
 ﻿import { useCallback, useEffect, useRef, useState } from "react";
-import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { AudioPlayer, streamUrl } from "./components/AudioPlayer";
 import { ConnectionBar } from "./components/ConnectionBar";
 import { PlaybackPanel } from "./components/PlaybackPanel";
@@ -15,6 +15,8 @@ import { AuthProvider } from "./context/AuthContext";
 import { useAuth } from "./hooks/useAuth";
 import { UploadPage } from "./components/UploadPage";
 import { SongsPage } from "./components/SongsPage";
+import { Header } from "./components/Header";
+import { SongSearchPage } from "./components/SongSearchPage";
 
 const HTML_MEDIA_HAVE_METADATA = 1;
 
@@ -222,22 +224,7 @@ function ListenRoom() {
 
   return (
     <main className="listening-page">
-      <header className="listen-header library-header">
-        <Link className="upload-brand" to="/listen">
-          <img
-            className="brand-mark"
-            src="/favicon.png"
-            alt="Music Player"
-          />
-          Listen Together
-        </Link>
-        <nav aria-label="Main navigation">
-          <Link className="library-nav-link" to="/songs">Music library</Link>
-          <Link className="library-nav-link active" to="/listen">Listening room</Link>
-          <Link className="library-upload-link" to="/upload">＋ Upload music</Link>
-          <button className="library-logout" type="button" onClick={() => { logout(); navigate("/login", { replace: true }); }}>Log out</button>
-        </nav>
-      </header>
+      <Header active="listen" />
 
       <section className="listening-content">
         <div className="listening-title-row"><div><p className="upload-eyebrow">SYNCHRONIZED LISTENING</p><h1>Listen together.</h1><p className="library-subtitle">Meet in a room and share the same moment in music.</p></div><span className={`room-status ${status}`}><i />{status}</span></div>
@@ -332,6 +319,7 @@ function AppRoutes() {
       <Route element={<ProtectedRoute />}><Route path="/listen" element={<ListenRoom />} /></Route>
       <Route element={<ProtectedRoute />}><Route path="/upload" element={<UploadPage />} /></Route>
       <Route element={<ProtectedRoute />}><Route path="/songs" element={<SongsPage />} /></Route>
+      <Route element={<ProtectedRoute />}><Route path="/songs/search" element={<SongSearchPage />} /></Route>
       <Route path="/" element={<Navigate to={isAuthenticated ? "/listen" : "/login"} replace />} />
       <Route path="*" element={<Navigate to={isAuthenticated ? "/listen" : "/login"} replace />} />
     </Routes>
