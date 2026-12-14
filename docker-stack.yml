@@ -115,6 +115,8 @@ services:
   
   music-worker:  
     image: music-worker:latest
+    env_file:
+      - .env
     environment:
       DB_PATH: "/data/music.db"
       MUSIC_DIR: "/data"

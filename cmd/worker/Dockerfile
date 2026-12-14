@@ -22,7 +22,7 @@ RUN apk add --no-cache ca-certificates tzdata ffmpeg \
 
 WORKDIR /app
 
-COPY --from=builder /worker ./worker
+COPY --from=builder /worker /worker
 
 RUN chown -R app:app /app /data
 
