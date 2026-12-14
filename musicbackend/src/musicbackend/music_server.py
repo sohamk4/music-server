@@ -233,7 +233,7 @@ class LyricsService(music_pb2_grpc.LyricsServiceServicer):
 
 # ---------------- bootstrap ----------------
 
-async def serve(port: int = 50051, cookiefile: str | None = "cookies.txt"):
+async def serve(port: int = 50051, cookiefile: str | None = None):
     if cookiefile is None:
         cookiefile = os.getenv("YTDLP_COOKIES", "/data/cookies.txt")
     server = grpc.aio.server(futures.ThreadPoolExecutor(max_workers=10))
