@@ -16,7 +16,7 @@ def _ytdl_opts(outdir: str, cookiefile: str | None) -> dict:
         "outtmpl": os.path.join(outdir, "%(title)s.%(ext)s"),
         "quiet": True,
         "noplaylist": True,
-        "js_runtimes": ["deno"], 
+        "js_runtimes": {"deno": {}}, 
         "postprocessors": [{
             "key": "FFmpegExtractAudio",
             "preferredcodec": "mp3",

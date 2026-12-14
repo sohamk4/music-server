@@ -16,7 +16,7 @@ dependencies = [
     "httpx>=0.28",
     "protobuf>=7.37.0",
     "uvicorn[standard]>=0.32",
-    "yt-dlp>=2024.12.13",
+    "yt-dlp[default]>=2024.12.13",   # ← [default] pulls in yt-dlp-ejs
     "ytmusicapi>=1.8",
 ]
 
