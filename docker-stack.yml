@@ -44,6 +44,9 @@ services:
     environment:
       GRPC_ADDR: ":50051"
       LOG_LEVEL: "INFO"
+      YTDLP_COOKIES: "/data/cookies.txt"
+    volumes:
+      - /srv/music-data:/data
     healthcheck:
       test:
         - CMD

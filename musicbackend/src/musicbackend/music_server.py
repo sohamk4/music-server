@@ -10,7 +10,7 @@ from musicbackend.download_service import DownloadService
 from ytmusicapi import YTMusic
 from music_pb import music_pb2, music_pb2_grpc
 from helpers import parse_views
-
+import os
 
 LRCLIB_BASE = "https://lrclib.net/api"
 
@@ -234,6 +234,8 @@ class LyricsService(music_pb2_grpc.LyricsServiceServicer):
 # ---------------- bootstrap ----------------
 
 async def serve(port: int = 50051, cookiefile: str | None = "cookies.txt"):
+    if cookiefile is None:
+        cookiefile = os.getenv("YTDLP_COOKIES", "/data/cookies.txt")
     server = grpc.aio.server(futures.ThreadPoolExecutor(max_workers=10))
     music_pb2_grpc.add_SongsServiceServicer_to_server(SongsService(), server)
     music_pb2_grpc.add_LyricsServiceServicer_to_server(LyricsService(), server)
