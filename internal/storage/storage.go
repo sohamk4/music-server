@@ -66,6 +66,20 @@ var (
 	ErrFileNotFound    = errors.New("file not found in storage")
 )
 
+// allowedExt maps each file kind to its permitted extensions (lowercase, dotted).
+var allowedExt = map[string]map[string]bool{
+	"audio": {
+		".mp3": true, ".flac": true, ".m4a": true,
+		".aac": true, ".ogg": true, ".opus": true, ".wav": true,
+	},
+	"artwork": {
+		".jpg": true, ".jpeg": true, ".png": true, ".webp": true, ".gif": true,
+	},
+	"lyrics": {
+		".lrc": true, ".txt": true, ".srt": true, ".vtt": true,
+	},
+}
+
 func extAllowed(kind, ext string) bool {
 	m, ok := allowedExt[kind]
 	if !ok {
@@ -317,20 +331,6 @@ func rootFor(kind string) (string, error) {
 	default:
 		return "", fmt.Errorf("unknown file kind %q", kind)
 	}
-}
-
-// allowedExt maps each file kind to its permitted extensions (lowercase, dotted).
-var allowedExt = map[string]map[string]bool{
-	"audio": {
-		".mp3": true, ".flac": true, ".m4a": true,
-		".aac": true, ".ogg": true, ".opus": true, ".wav": true,
-	},
-	"artwork": {
-		".jpg": true, ".jpeg": true, ".png": true, ".webp": true, ".gif": true,
-	},
-	"lyrics": {
-		".lrc": true, ".txt": true, ".srt": true, ".vtt": true,
-	},
 }
 
 func randomHex(n int) string {

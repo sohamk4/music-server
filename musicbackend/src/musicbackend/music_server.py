@@ -6,6 +6,7 @@ import grpc
 import httpx
 import anyio
 from concurrent import futures
+from musicbackend.download_service import DownloadService
 from ytmusicapi import YTMusic
 from music_pb import music_pb2, music_pb2_grpc
 from helpers import parse_views
@@ -232,10 +233,11 @@ class LyricsService(music_pb2_grpc.LyricsServiceServicer):
 
 # ---------------- bootstrap ----------------
 
-async def serve(port: int = 50051):
+async def serve(port: int = 50051, cookiefile: str | None = "cookies.txt"):
     server = grpc.aio.server(futures.ThreadPoolExecutor(max_workers=10))
     music_pb2_grpc.add_SongsServiceServicer_to_server(SongsService(), server)
     music_pb2_grpc.add_LyricsServiceServicer_to_server(LyricsService(), server)
+    music_pb2_grpc.add_DownloadServiceServicer_to_server(DownloadService(cookiefile), server)
     server.add_insecure_port(f"[::]:{port}")
     await server.start()
     print(f"gRPC music server on :{port}")

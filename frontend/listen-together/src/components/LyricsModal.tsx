@@ -148,31 +148,10 @@ export function LyricsModal({ song, onClose }: Props) {
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: "rgba(0,0,0,0.6)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: 16,
-        zIndex: 1000,
-      }}
+      className="lyrics-modal-backdrop"
     >
       <div
-        style={{
-          width: "100%",
-          maxWidth: 720,
-          maxHeight: "85vh",
-          overflow: "auto",
-          background: "var(--surface, #1c1c1c)",
-          color: "inherit",
-          borderRadius: 16,
-          padding: 24,
-          display: "flex",
-          flexDirection: "column",
-          gap: 16,
-        }}
+        className="lyrics-modal-panel"
       >
         <div className="library-title-row" style={{ margin: 0 }}>
           <div>

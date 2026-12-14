@@ -3,17 +3,33 @@ package platform
 import (
 	"fmt"
 	"os"
+	"strconv"
+	"strings"
 	"time"
+
+	"github.com/hibiken/asynq"
 )
 
 type Config struct {
-	DBPath        string
-	JWTSecret     []byte
-	JWTExpiry     time.Duration
-	HTTPAddr      string
-	StorageRoot   string
-	AppUsername   string
-	MusicGrpcAddr string
+	DBPath         string
+	JWTSecret      []byte
+	JWTExpiry      time.Duration
+	HTTPAddr       string
+	StorageRoot    string
+	AppUsername    string
+	RedisAddr      string
+	RedisPassword  string
+	RedisDB        int
+	MusicGrpcAddr  string
+	AllowedOrigins []string
+}
+
+func (c Config) RedisOpt() asynq.RedisClientOpt {
+	return asynq.RedisClientOpt{
+		Addr:     c.RedisAddr,
+		Password: c.RedisPassword,
+		DB:       c.RedisDB,
+	}
 }
 
 func LoadConfig() (Config, error) {
@@ -31,38 +47,70 @@ func LoadConfig() (Config, error) {
 		expiry = d
 	}
 
-	addr := os.Getenv("HTTP_ADDR")
-	if addr == "" {
-		addr = ":8080"
+	addr := getenv("HTTP_ADDR", ":8080")
+	dbPath := getenv("DB_PATH", "data/music.db")
+	storageRoot := getenv("MUSIC_DIR", "/data")
+	appUsername := getenv("APP_USERNAME", "admin")
+	musicGrpcAddr := getenv("MUSIC_GRPC_ADDR", "127.0.0.1:50051")
+
+	redisAddr := getenv("REDIS_ADDR", "127.0.0.1:6379")
+
+	redisPassword, err := loadSecret("REDIS_PASSWORD", "REDIS_PASSWORD_FILE")
+	if err != nil {
+		return Config{}, fmt.Errorf("redis password: %w", err)
 	}
 
-	dbPath := os.Getenv("DB_PATH")
-	if dbPath == "" {
-		dbPath = "data/music.db"
+	redisDB := 0
+	if v := os.Getenv("REDIS_DB"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil {
+			return Config{}, fmt.Errorf("REDIS_DB: %w", err)
+		}
+		redisDB = n
 	}
 
-	storageRoot := os.Getenv("MUSIC_DIR")
-	if storageRoot == "" {
-		storageRoot = "/data"
+	raw := getenv("ALLOWED_ORIGINS", "http://localhost:5173,http://localhost:3000")
+	origins := strings.Split(raw, ",")
+	for i := range origins {
+		origins[i] = strings.TrimSpace(origins[i])
 	}
-
-	appusername := os.Getenv("APP_USERNAME")
-	if appusername == "" {
-		appusername = "admin"
-	}
-
-	musicgrpcaddr := os.Getenv("MUSIC_GRPC_ADDR")
-	if musicgrpcaddr == "" {
-		musicgrpcaddr = "127.0.0.1:50051"
+	cleaned := origins[:0]
+	for _, o := range origins {
+		if o != "" {
+			cleaned = append(cleaned, o)
+		}
 	}
 
 	return Config{
-		DBPath:        dbPath,
-		JWTSecret:     []byte(secret),
-		JWTExpiry:     expiry,
-		HTTPAddr:      addr,
-		StorageRoot:   storageRoot,
-		AppUsername:   appusername,
-		MusicGrpcAddr: musicgrpcaddr,
+		DBPath:         dbPath,
+		JWTSecret:      []byte(secret),
+		JWTExpiry:      expiry,
+		HTTPAddr:       addr,
+		StorageRoot:    storageRoot,
+		AppUsername:    appUsername,
+		MusicGrpcAddr:  musicGrpcAddr,
+		RedisAddr:      redisAddr,
+		RedisPassword:  redisPassword,
+		RedisDB:        redisDB,
+		AllowedOrigins: cleaned,
 	}, nil
+}
+
+func getenv(k, def string) string {
+	if v := os.Getenv(k); v != "" {
+		return v
+	}
+	return def
+}
+
+// loadSecret prefers <fileEnvKey> (a path to a secret file, e.g. /run/secrets/x)
+func loadSecret(envKey, fileEnvKey string) (string, error) {
+	if path := os.Getenv(fileEnvKey); path != "" {
+		b, err := os.ReadFile(path)
+		if err != nil {
+			return "", fmt.Errorf("read %s from %q: %w", envKey, path, err)
+		}
+		return strings.TrimSpace(string(b)), nil
+	}
+	return os.Getenv(envKey), nil
 }

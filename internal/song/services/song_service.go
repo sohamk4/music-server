@@ -79,8 +79,6 @@ func NewSongService(
 	}
 }
 
-const maxUploadsPerUser = 4
-
 func (s *songService) Create(ctx context.Context, userID int64, in dto.CreateSongInput, file dto.Fileinput, coverfile dto.CoverFileinput, clientIP net.IP) (*models.Song, error) {
 	title := strings.TrimSpace(in.Title)
 	if title == "" {
@@ -129,14 +127,6 @@ func (s *songService) Create(ctx context.Context, userID int64, in dto.CreateSon
 		coverFileID = &v
 	}
 
-	total, _, err := s.usersongRepo.CountByUser(ctx, tx, userID)
-	if err != nil {
-		return nil, fmt.Errorf("count user uploads: %w", err)
-	}
-	if total >= maxUploadsPerUser {
-		return nil, fmt.Errorf("%w: upload limit reached (max %d)", ErrLimitReached, maxUploadsPerUser)
-	}
-
 	// 3. song
 	song, err := s.songRepo.CreateTx(ctx, tx, &models.Song{
 		Title:       title,
@@ -151,7 +141,7 @@ func (s *songService) Create(ctx context.Context, userID int64, in dto.CreateSon
 		return nil, fmt.Errorf("insert song: %w", err)
 	}
 
-	if err := s.usersongRepo.Add(ctx, tx, userID, song.ID); err != nil {
+	if err := s.usersongRepo.Add(ctx, tx, userID, song.ID, in.VideoID); err != nil {
 		return nil, fmt.Errorf("attach song to user: %w", err)
 	}
 
@@ -182,6 +172,7 @@ func ipString(ip net.IP) string {
 	}
 	return ip.String()
 }
+
 func (s *songService) List(
 	ctx context.Context,
 	in dto.ListSongsInput,

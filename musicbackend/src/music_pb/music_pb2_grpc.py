@@ -259,3 +259,76 @@ class LyricsService:
             timeout,
             metadata,
             _registered_method=True)
+
+
+class DownloadServiceStub:
+    """Missing associated documentation comment in .proto file."""
+
+    def __init__(self, channel):
+        """Constructor.
+
+        Args:
+            channel: A grpc.Channel.
+        """
+        self.DownloadAudio = channel.unary_stream(
+                '/music.DownloadService/DownloadAudio',
+                request_serializer=music__pb2.DownloadRequest.SerializeToString,
+                response_deserializer=music__pb2.AudioChunk.FromString,
+                _registered_method=True)
+
+
+class DownloadServiceServicer:
+    """Missing associated documentation comment in .proto file."""
+
+    def DownloadAudio(self, request, context):
+        """yields audiochunk messages until done.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+
+def add_DownloadServiceServicer_to_server(servicer, server):
+    rpc_method_handlers = {
+            'DownloadAudio': grpc.unary_stream_rpc_method_handler(
+                    servicer.DownloadAudio,
+                    request_deserializer=music__pb2.DownloadRequest.FromString,
+                    response_serializer=music__pb2.AudioChunk.SerializeToString,
+            ),
+    }
+    generic_handler = grpc.method_handlers_generic_handler(
+            'music.DownloadService', rpc_method_handlers)
+    server.add_generic_rpc_handlers((generic_handler,))
+    server.add_registered_method_handlers('music.DownloadService', rpc_method_handlers)
+
+
+ # This class is part of an EXPERIMENTAL API.
+class DownloadService:
+    """Missing associated documentation comment in .proto file."""
+
+    @staticmethod
+    def DownloadAudio(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_stream(
+            request,
+            target,
+            '/music.DownloadService/DownloadAudio',
+            music__pb2.DownloadRequest.SerializeToString,
+            music__pb2.AudioChunk.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)

@@ -12,7 +12,7 @@ import (
 
 // unsafeChars matches anything we don't want in a filesystem name.
 // We allow letters/digits/space/dash/underscore/dot; everything else becomes "_".
-var unsafeChars = regexp.MustCompile(`[^a-zA-Z0-9 ._-]+`)
+var unsafeChars = regexp.MustCompile(`[^a-z0-9._-]+`)
 
 // BuildRelPath produces a deterministic, filesystem-safe relative path scoped
 // to the given file kind:
@@ -72,7 +72,7 @@ func BuildRelPath(kind, album, artist, title, ext string) (string, error) {
 // no control chars, capped at 120 bytes so "<dirname>/<filename>" stays < 255.
 func sanitizeName(s string) string {
 	s = strings.TrimSpace(s)
-	// Replace path separators and any Windows-reserved chars.
+
 	s = strings.NewReplacer(
 		"/", "_", `\`, "_",
 		":", "_", "*", "_",
@@ -80,33 +80,42 @@ func sanitizeName(s string) string {
 		"<", "_", ">", "_",
 		"|", "_", "\x00", "_",
 	).Replace(s)
-	// Collapse anything else unsafe.
+
+	// Lowercase before collapsing unsafe chars so case is deterministic.
+	s = strings.ToLower(s)
+
+	s = strings.ReplaceAll(s, ".", "_")
+
+	// Collapse anything else unsafe (note: space is NOT in the allowlist now).
 	s = unsafeChars.ReplaceAllString(s, "_")
-	// Kill leading/trailing dots and spaces (Windows hates trailing dot/space).
-	s = strings.Trim(s, " .")
+
+	// Kill leading/trailing separators/dots.
+	s = strings.Trim(s, "._- ")
+
 	// Collapse repeated separators.
 	for strings.Contains(s, "__") {
 		s = strings.ReplaceAll(s, "__", "_")
 	}
-	// Cap length. Keep the first 120 bytes; safe for most filesystems.
+
+	// Cap length.
 	if len(s) > 120 {
 		s = strings.ToValidUTF8(s[:120], "")
-		s = strings.TrimRight(s, " .")
+		s = strings.TrimRight(s, "._- ")
 	}
-	// Reject reserved names on Windows-like FSes (NUL, CON, PRN, AUX, COM1, ...).
+
+	// Windows-reserved names.
 	if isReservedName(s) {
 		s = "_" + s
 	}
-	// Unicode normalization: strip combining marks etc. Optional but nice.
+
+	// Strip control chars.
 	s = strings.Map(func(r rune) rune {
-		if r < 0x20 || r == 0x7f {
-			return -1
-		}
-		if unicode.IsControl(r) {
+		if r < 0x20 || r == 0x7f || unicode.IsControl(r) {
 			return -1
 		}
 		return r
 	}, s)
+
 	return s
 }
 

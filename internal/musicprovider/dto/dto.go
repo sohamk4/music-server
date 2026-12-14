@@ -40,3 +40,10 @@ type SearchLyricsResponse struct {
 	Count   int                  `json:"count"`
 	Results []LyricsSearchResult `json:"results"`
 }
+
+type AudioMeta struct {
+	Filename string
+	Title    string
+	Mime     string
+	Size     int64
+}

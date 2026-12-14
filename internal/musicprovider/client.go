@@ -3,6 +3,7 @@ package musicprovider
 import (
 	"context"
 	"fmt"
+	"io"
 	"time"
 
 	"google.golang.org/grpc"
@@ -13,9 +14,10 @@ import (
 )
 
 type Provider struct {
-	conn   *grpc.ClientConn
-	songs  musicpb.SongsServiceClient
-	lyrics musicpb.LyricsServiceClient
+	conn     *grpc.ClientConn
+	songs    musicpb.SongsServiceClient
+	lyrics   musicpb.LyricsServiceClient
+	download musicpb.DownloadServiceClient
 }
 
 func New(addr string) (*Provider, error) {
@@ -29,9 +31,10 @@ func New(addr string) (*Provider, error) {
 		return nil, fmt.Errorf("grpc dial %s: %w", addr, err)
 	}
 	return &Provider{
-		conn:   conn,
-		songs:  musicpb.NewSongsServiceClient(conn),
-		lyrics: musicpb.NewLyricsServiceClient(conn),
+		conn:     conn,
+		songs:    musicpb.NewSongsServiceClient(conn),
+		lyrics:   musicpb.NewLyricsServiceClient(conn),
+		download: musicpb.NewDownloadServiceClient(conn),
 	}, nil
 }
 
@@ -122,4 +125,49 @@ func protoSongToDTO(s *musicpb.Song) dtos.Song {
 		dto.AlbumID = s.Album.Id
 	}
 	return dto
+}
+
+func (p *Provider) DownloadAudio(ctx context.Context, videoID string) (io.ReadCloser, *dtos.AudioMeta, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	stream, err := p.download.DownloadAudio(ctx, &musicpb.DownloadRequest{VideoId: videoID})
+	if err != nil {
+		cancel()
+		return nil, nil, fmt.Errorf("download audio: %w", err)
+	}
+
+	pr, pw := io.Pipe()
+	meta := &dtos.AudioMeta{}
+	go func() {
+		var (
+			first = true
+			werr  error
+		)
+		defer func() {
+			_ = pw.CloseWithError(werr)
+			cancel()
+		}()
+		for {
+			chunk, rerr := stream.Recv()
+			if rerr == io.EOF {
+				return
+			}
+			if rerr != nil {
+				werr = rerr
+				return
+			}
+			if first {
+				meta.Filename = chunk.Filename
+				meta.Title = chunk.Title
+				meta.Mime = chunk.Mime
+				meta.Size = chunk.Total
+				first = false
+			}
+			if _, w := pw.Write(chunk.Data); w != nil {
+				werr = w
+				return
+			}
+		}
+	}()
+
+	return pr, meta, nil
 }

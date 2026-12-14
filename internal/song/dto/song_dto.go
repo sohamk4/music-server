@@ -1,7 +1,7 @@
 package dto
 
 import (
-	"mime/multipart"
+	"io"
 	"time"
 )
 
@@ -47,10 +47,17 @@ type CreateSongInput struct {
 	Album    string
 	Duration int
 	Format   string
+	VideoID  string
 }
 
+type File interface {
+	io.Reader
+	io.ReaderAt
+	io.Seeker
+	io.Closer
+}
 type Fileinput struct {
-	File multipart.File
+	File File
 	Ext  string
 }
 
@@ -80,6 +87,14 @@ type ListSongsInput struct {
 	Search string
 	Limit  int
 	Offset int
+}
+
+type DownloadRequest struct {
+	VideoID   string `json:"video_id"`
+	Title     string `json:"title"`
+	Artist    string `json:"artist"`
+	AlbumName string `json:"album_name"`
+	Thumbnail string `json:"thumbnail"`
 }
 
 // ---- Validation ----

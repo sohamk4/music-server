@@ -52,9 +52,10 @@ func run() error {
 	}
 	defer closeDB()
 
-	if err := platform.ApplySchema(ctx, db); err != nil {
-		return fmt.Errorf("schema: %w", err)
+	if err := platform.RunMigrations(ctx, db, logger); err != nil {
+		return fmt.Errorf("migrate: %w", err)
 	}
+
 	mailCfg := mail.Config{
 		Host:     os.Getenv("SMTP_HOST"),
 		Port:     587,

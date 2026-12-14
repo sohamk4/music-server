@@ -101,3 +101,23 @@ message LyricResponse {
   double duration      = 7;
   bool   instrumental  = 8;
 }
+
+
+message DownloadRequest {
+  string video_id = 1;
+}
+
+message AudioChunk {
+  // one of these is set per chunk.
+  bytes  data     = 1;   // audio bytes
+  string filename = 2;   // set only on the first chunk
+  string title    = 3;   // set only on the first chunk
+  string mime     = 4;   // set only on the first chunk, e.g. "audio/mpeg"
+  int64  total    = 5;   // set only on the first chunk (0 = unknown)
+  int32  index    = 6;   // chunk sequence number
+}
+
+service DownloadService {
+  // yields audiochunk messages until done.
+  rpc DownloadAudio (DownloadRequest) returns (stream AudioChunk);
+}

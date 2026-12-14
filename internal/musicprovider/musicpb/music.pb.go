@@ -2,7 +2,7 @@
 // versions:
 // 	protoc-gen-go v1.36.12
 // 	protoc        v7.36.2
-// source: musicbackend/protos/music.proto
+// source: music.proto
 
 package musicpb
 
@@ -31,7 +31,7 @@ type Artist struct {
 
 func (x *Artist) Reset() {
 	*x = Artist{}
-	mi := &file_musicbackend_protos_music_proto_msgTypes[0]
+	mi := &file_music_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -43,7 +43,7 @@ func (x *Artist) String() string {
 func (*Artist) ProtoMessage() {}
 
 func (x *Artist) ProtoReflect() protoreflect.Message {
-	mi := &file_musicbackend_protos_music_proto_msgTypes[0]
+	mi := &file_music_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -56,7 +56,7 @@ func (x *Artist) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Artist.ProtoReflect.Descriptor instead.
 func (*Artist) Descriptor() ([]byte, []int) {
-	return file_musicbackend_protos_music_proto_rawDescGZIP(), []int{0}
+	return file_music_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *Artist) GetName() string {
@@ -83,7 +83,7 @@ type Album struct {
 
 func (x *Album) Reset() {
 	*x = Album{}
-	mi := &file_musicbackend_protos_music_proto_msgTypes[1]
+	mi := &file_music_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -95,7 +95,7 @@ func (x *Album) String() string {
 func (*Album) ProtoMessage() {}
 
 func (x *Album) ProtoReflect() protoreflect.Message {
-	mi := &file_musicbackend_protos_music_proto_msgTypes[1]
+	mi := &file_music_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -108,7 +108,7 @@ func (x *Album) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Album.ProtoReflect.Descriptor instead.
 func (*Album) Descriptor() ([]byte, []int) {
-	return file_musicbackend_protos_music_proto_rawDescGZIP(), []int{1}
+	return file_music_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *Album) GetName() string {
@@ -136,7 +136,7 @@ type Thumbnail struct {
 
 func (x *Thumbnail) Reset() {
 	*x = Thumbnail{}
-	mi := &file_musicbackend_protos_music_proto_msgTypes[2]
+	mi := &file_music_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -148,7 +148,7 @@ func (x *Thumbnail) String() string {
 func (*Thumbnail) ProtoMessage() {}
 
 func (x *Thumbnail) ProtoReflect() protoreflect.Message {
-	mi := &file_musicbackend_protos_music_proto_msgTypes[2]
+	mi := &file_music_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -161,7 +161,7 @@ func (x *Thumbnail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Thumbnail.ProtoReflect.Descriptor instead.
 func (*Thumbnail) Descriptor() ([]byte, []int) {
-	return file_musicbackend_protos_music_proto_rawDescGZIP(), []int{2}
+	return file_music_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *Thumbnail) GetUrl() string {
@@ -212,7 +212,7 @@ type Song struct {
 
 func (x *Song) Reset() {
 	*x = Song{}
-	mi := &file_musicbackend_protos_music_proto_msgTypes[3]
+	mi := &file_music_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -224,7 +224,7 @@ func (x *Song) String() string {
 func (*Song) ProtoMessage() {}
 
 func (x *Song) ProtoReflect() protoreflect.Message {
-	mi := &file_musicbackend_protos_music_proto_msgTypes[3]
+	mi := &file_music_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -237,7 +237,7 @@ func (x *Song) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Song.ProtoReflect.Descriptor instead.
 func (*Song) Descriptor() ([]byte, []int) {
-	return file_musicbackend_protos_music_proto_rawDescGZIP(), []int{3}
+	return file_music_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *Song) GetId() string {
@@ -383,7 +383,7 @@ type ScrapeSongsRequest struct {
 
 func (x *ScrapeSongsRequest) Reset() {
 	*x = ScrapeSongsRequest{}
-	mi := &file_musicbackend_protos_music_proto_msgTypes[4]
+	mi := &file_music_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -395,7 +395,7 @@ func (x *ScrapeSongsRequest) String() string {
 func (*ScrapeSongsRequest) ProtoMessage() {}
 
 func (x *ScrapeSongsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_musicbackend_protos_music_proto_msgTypes[4]
+	mi := &file_music_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -408,7 +408,7 @@ func (x *ScrapeSongsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScrapeSongsRequest.ProtoReflect.Descriptor instead.
 func (*ScrapeSongsRequest) Descriptor() ([]byte, []int) {
-	return file_musicbackend_protos_music_proto_rawDescGZIP(), []int{4}
+	return file_music_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ScrapeSongsRequest) GetQuery() string {
@@ -436,7 +436,7 @@ type ScrapeSongsResponse struct {
 
 func (x *ScrapeSongsResponse) Reset() {
 	*x = ScrapeSongsResponse{}
-	mi := &file_musicbackend_protos_music_proto_msgTypes[5]
+	mi := &file_music_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -448,7 +448,7 @@ func (x *ScrapeSongsResponse) String() string {
 func (*ScrapeSongsResponse) ProtoMessage() {}
 
 func (x *ScrapeSongsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_musicbackend_protos_music_proto_msgTypes[5]
+	mi := &file_music_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -461,7 +461,7 @@ func (x *ScrapeSongsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScrapeSongsResponse.ProtoReflect.Descriptor instead.
 func (*ScrapeSongsResponse) Descriptor() ([]byte, []int) {
-	return file_musicbackend_protos_music_proto_rawDescGZIP(), []int{5}
+	return file_music_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ScrapeSongsResponse) GetQuery() string {
@@ -494,7 +494,7 @@ type GetSongByIdRequest struct {
 
 func (x *GetSongByIdRequest) Reset() {
 	*x = GetSongByIdRequest{}
-	mi := &file_musicbackend_protos_music_proto_msgTypes[6]
+	mi := &file_music_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -506,7 +506,7 @@ func (x *GetSongByIdRequest) String() string {
 func (*GetSongByIdRequest) ProtoMessage() {}
 
 func (x *GetSongByIdRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_musicbackend_protos_music_proto_msgTypes[6]
+	mi := &file_music_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -519,7 +519,7 @@ func (x *GetSongByIdRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSongByIdRequest.ProtoReflect.Descriptor instead.
 func (*GetSongByIdRequest) Descriptor() ([]byte, []int) {
-	return file_musicbackend_protos_music_proto_rawDescGZIP(), []int{6}
+	return file_music_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetSongByIdRequest) GetVideoId() string {
@@ -538,7 +538,7 @@ type SearchRequest struct {
 
 func (x *SearchRequest) Reset() {
 	*x = SearchRequest{}
-	mi := &file_musicbackend_protos_music_proto_msgTypes[7]
+	mi := &file_music_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -550,7 +550,7 @@ func (x *SearchRequest) String() string {
 func (*SearchRequest) ProtoMessage() {}
 
 func (x *SearchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_musicbackend_protos_music_proto_msgTypes[7]
+	mi := &file_music_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -563,7 +563,7 @@ func (x *SearchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchRequest.ProtoReflect.Descriptor instead.
 func (*SearchRequest) Descriptor() ([]byte, []int) {
-	return file_musicbackend_protos_music_proto_rawDescGZIP(), []int{7}
+	return file_music_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *SearchRequest) GetQuery() string {
@@ -586,7 +586,7 @@ type SearchResult struct {
 
 func (x *SearchResult) Reset() {
 	*x = SearchResult{}
-	mi := &file_musicbackend_protos_music_proto_msgTypes[8]
+	mi := &file_music_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -598,7 +598,7 @@ func (x *SearchResult) String() string {
 func (*SearchResult) ProtoMessage() {}
 
 func (x *SearchResult) ProtoReflect() protoreflect.Message {
-	mi := &file_musicbackend_protos_music_proto_msgTypes[8]
+	mi := &file_music_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -611,7 +611,7 @@ func (x *SearchResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchResult.ProtoReflect.Descriptor instead.
 func (*SearchResult) Descriptor() ([]byte, []int) {
-	return file_musicbackend_protos_music_proto_rawDescGZIP(), []int{8}
+	return file_music_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *SearchResult) GetId() int64 {
@@ -658,7 +658,7 @@ type SearchResponse struct {
 
 func (x *SearchResponse) Reset() {
 	*x = SearchResponse{}
-	mi := &file_musicbackend_protos_music_proto_msgTypes[9]
+	mi := &file_music_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -670,7 +670,7 @@ func (x *SearchResponse) String() string {
 func (*SearchResponse) ProtoMessage() {}
 
 func (x *SearchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_musicbackend_protos_music_proto_msgTypes[9]
+	mi := &file_music_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -683,7 +683,7 @@ func (x *SearchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchResponse.ProtoReflect.Descriptor instead.
 func (*SearchResponse) Descriptor() ([]byte, []int) {
-	return file_musicbackend_protos_music_proto_rawDescGZIP(), []int{9}
+	return file_music_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *SearchResponse) GetResults() []*SearchResult {
@@ -702,7 +702,7 @@ type GetLyricRequest struct {
 
 func (x *GetLyricRequest) Reset() {
 	*x = GetLyricRequest{}
-	mi := &file_musicbackend_protos_music_proto_msgTypes[10]
+	mi := &file_music_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -714,7 +714,7 @@ func (x *GetLyricRequest) String() string {
 func (*GetLyricRequest) ProtoMessage() {}
 
 func (x *GetLyricRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_musicbackend_protos_music_proto_msgTypes[10]
+	mi := &file_music_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -727,7 +727,7 @@ func (x *GetLyricRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLyricRequest.ProtoReflect.Descriptor instead.
 func (*GetLyricRequest) Descriptor() ([]byte, []int) {
-	return file_musicbackend_protos_music_proto_rawDescGZIP(), []int{10}
+	return file_music_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetLyricRequest) GetLyricId() int64 {
@@ -753,7 +753,7 @@ type LyricResponse struct {
 
 func (x *LyricResponse) Reset() {
 	*x = LyricResponse{}
-	mi := &file_musicbackend_protos_music_proto_msgTypes[11]
+	mi := &file_music_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -765,7 +765,7 @@ func (x *LyricResponse) String() string {
 func (*LyricResponse) ProtoMessage() {}
 
 func (x *LyricResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_musicbackend_protos_music_proto_msgTypes[11]
+	mi := &file_music_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -778,7 +778,7 @@ func (x *LyricResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LyricResponse.ProtoReflect.Descriptor instead.
 func (*LyricResponse) Descriptor() ([]byte, []int) {
-	return file_musicbackend_protos_music_proto_rawDescGZIP(), []int{11}
+	return file_music_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *LyricResponse) GetId() int64 {
@@ -837,11 +837,140 @@ func (x *LyricResponse) GetInstrumental() bool {
 	return false
 }
 
-var File_musicbackend_protos_music_proto protoreflect.FileDescriptor
+type DownloadRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	VideoId       string                 `protobuf:"bytes,1,opt,name=video_id,json=videoId,proto3" json:"video_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
 
-const file_musicbackend_protos_music_proto_rawDesc = "" +
+func (x *DownloadRequest) Reset() {
+	*x = DownloadRequest{}
+	mi := &file_music_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DownloadRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DownloadRequest) ProtoMessage() {}
+
+func (x *DownloadRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_music_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DownloadRequest.ProtoReflect.Descriptor instead.
+func (*DownloadRequest) Descriptor() ([]byte, []int) {
+	return file_music_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *DownloadRequest) GetVideoId() string {
+	if x != nil {
+		return x.VideoId
+	}
+	return ""
+}
+
+type AudioChunk struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// one of these is set per chunk.
+	Data          []byte `protobuf:"bytes,1,opt,name=data,proto3" json:"data,omitempty"`         // audio bytes
+	Filename      string `protobuf:"bytes,2,opt,name=filename,proto3" json:"filename,omitempty"` // set only on the first chunk
+	Title         string `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`       // set only on the first chunk
+	Mime          string `protobuf:"bytes,4,opt,name=mime,proto3" json:"mime,omitempty"`         // set only on the first chunk, e.g. "audio/mpeg"
+	Total         int64  `protobuf:"varint,5,opt,name=total,proto3" json:"total,omitempty"`      // set only on the first chunk (0 = unknown)
+	Index         int32  `protobuf:"varint,6,opt,name=index,proto3" json:"index,omitempty"`      // chunk sequence number
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AudioChunk) Reset() {
+	*x = AudioChunk{}
+	mi := &file_music_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AudioChunk) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AudioChunk) ProtoMessage() {}
+
+func (x *AudioChunk) ProtoReflect() protoreflect.Message {
+	mi := &file_music_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AudioChunk.ProtoReflect.Descriptor instead.
+func (*AudioChunk) Descriptor() ([]byte, []int) {
+	return file_music_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *AudioChunk) GetData() []byte {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
+func (x *AudioChunk) GetFilename() string {
+	if x != nil {
+		return x.Filename
+	}
+	return ""
+}
+
+func (x *AudioChunk) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *AudioChunk) GetMime() string {
+	if x != nil {
+		return x.Mime
+	}
+	return ""
+}
+
+func (x *AudioChunk) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *AudioChunk) GetIndex() int32 {
+	if x != nil {
+		return x.Index
+	}
+	return 0
+}
+
+var File_music_proto protoreflect.FileDescriptor
+
+const file_music_proto_rawDesc = "" +
 	"\n" +
-	"\x1fmusicbackend/protos/music.proto\x12\x05music\",\n" +
+	"\vmusic.proto\x12\x05music\",\n" +
 	"\x06Artist\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\"+\n" +
@@ -913,28 +1042,40 @@ const file_musicbackend_protos_music_proto_rawDesc = "" +
 	"\fplain_lyrics\x18\x05 \x01(\tR\vplainLyrics\x12#\n" +
 	"\rsynced_lyrics\x18\x06 \x01(\tR\fsyncedLyrics\x12\x1a\n" +
 	"\bduration\x18\a \x01(\x01R\bduration\x12\"\n" +
-	"\finstrumental\x18\b \x01(\bR\finstrumental2\x8b\x01\n" +
+	"\finstrumental\x18\b \x01(\bR\finstrumental\",\n" +
+	"\x0fDownloadRequest\x12\x19\n" +
+	"\bvideo_id\x18\x01 \x01(\tR\avideoId\"\x92\x01\n" +
+	"\n" +
+	"AudioChunk\x12\x12\n" +
+	"\x04data\x18\x01 \x01(\fR\x04data\x12\x1a\n" +
+	"\bfilename\x18\x02 \x01(\tR\bfilename\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12\x12\n" +
+	"\x04mime\x18\x04 \x01(\tR\x04mime\x12\x14\n" +
+	"\x05total\x18\x05 \x01(\x03R\x05total\x12\x14\n" +
+	"\x05index\x18\x06 \x01(\x05R\x05index2\x8b\x01\n" +
 	"\fSongsService\x12D\n" +
 	"\vScrapeSongs\x12\x19.music.ScrapeSongsRequest\x1a\x1a.music.ScrapeSongsResponse\x125\n" +
 	"\vGetSongById\x12\x19.music.GetSongByIdRequest\x1a\v.music.Song2\x8a\x01\n" +
 	"\rLyricsService\x12;\n" +
 	"\fSearchLyrics\x12\x14.music.SearchRequest\x1a\x15.music.SearchResponse\x12<\n" +
-	"\fGetLyricById\x12\x16.music.GetLyricRequest\x1a\x14.music.LyricResponseBHZFgithub.com/sohamk4/music-server/internal/musicprovider/musicpb;musicpbb\x06proto3"
+	"\fGetLyricById\x12\x16.music.GetLyricRequest\x1a\x14.music.LyricResponse2O\n" +
+	"\x0fDownloadService\x12<\n" +
+	"\rDownloadAudio\x12\x16.music.DownloadRequest\x1a\x11.music.AudioChunk0\x01BHZFgithub.com/sohamk4/music-server/internal/musicprovider/musicpb;musicpbb\x06proto3"
 
 var (
-	file_musicbackend_protos_music_proto_rawDescOnce sync.Once
-	file_musicbackend_protos_music_proto_rawDescData []byte
+	file_music_proto_rawDescOnce sync.Once
+	file_music_proto_rawDescData []byte
 )
 
-func file_musicbackend_protos_music_proto_rawDescGZIP() []byte {
-	file_musicbackend_protos_music_proto_rawDescOnce.Do(func() {
-		file_musicbackend_protos_music_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_musicbackend_protos_music_proto_rawDesc), len(file_musicbackend_protos_music_proto_rawDesc)))
+func file_music_proto_rawDescGZIP() []byte {
+	file_music_proto_rawDescOnce.Do(func() {
+		file_music_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_music_proto_rawDesc), len(file_music_proto_rawDesc)))
 	})
-	return file_musicbackend_protos_music_proto_rawDescData
+	return file_music_proto_rawDescData
 }
 
-var file_musicbackend_protos_music_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
-var file_musicbackend_protos_music_proto_goTypes = []any{
+var file_music_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_music_proto_goTypes = []any{
 	(*Artist)(nil),              // 0: music.Artist
 	(*Album)(nil),               // 1: music.Album
 	(*Thumbnail)(nil),           // 2: music.Thumbnail
@@ -947,8 +1088,10 @@ var file_musicbackend_protos_music_proto_goTypes = []any{
 	(*SearchResponse)(nil),      // 9: music.SearchResponse
 	(*GetLyricRequest)(nil),     // 10: music.GetLyricRequest
 	(*LyricResponse)(nil),       // 11: music.LyricResponse
+	(*DownloadRequest)(nil),     // 12: music.DownloadRequest
+	(*AudioChunk)(nil),          // 13: music.AudioChunk
 }
-var file_musicbackend_protos_music_proto_depIdxs = []int32{
+var file_music_proto_depIdxs = []int32{
 	0,  // 0: music.Song.artists:type_name -> music.Artist
 	1,  // 1: music.Song.album:type_name -> music.Album
 	2,  // 2: music.Song.thumbnails:type_name -> music.Thumbnail
@@ -958,37 +1101,39 @@ var file_musicbackend_protos_music_proto_depIdxs = []int32{
 	6,  // 6: music.SongsService.GetSongById:input_type -> music.GetSongByIdRequest
 	7,  // 7: music.LyricsService.SearchLyrics:input_type -> music.SearchRequest
 	10, // 8: music.LyricsService.GetLyricById:input_type -> music.GetLyricRequest
-	5,  // 9: music.SongsService.ScrapeSongs:output_type -> music.ScrapeSongsResponse
-	3,  // 10: music.SongsService.GetSongById:output_type -> music.Song
-	9,  // 11: music.LyricsService.SearchLyrics:output_type -> music.SearchResponse
-	11, // 12: music.LyricsService.GetLyricById:output_type -> music.LyricResponse
-	9,  // [9:13] is the sub-list for method output_type
-	5,  // [5:9] is the sub-list for method input_type
+	12, // 9: music.DownloadService.DownloadAudio:input_type -> music.DownloadRequest
+	5,  // 10: music.SongsService.ScrapeSongs:output_type -> music.ScrapeSongsResponse
+	3,  // 11: music.SongsService.GetSongById:output_type -> music.Song
+	9,  // 12: music.LyricsService.SearchLyrics:output_type -> music.SearchResponse
+	11, // 13: music.LyricsService.GetLyricById:output_type -> music.LyricResponse
+	13, // 14: music.DownloadService.DownloadAudio:output_type -> music.AudioChunk
+	10, // [10:15] is the sub-list for method output_type
+	5,  // [5:10] is the sub-list for method input_type
 	5,  // [5:5] is the sub-list for extension type_name
 	5,  // [5:5] is the sub-list for extension extendee
 	0,  // [0:5] is the sub-list for field type_name
 }
 
-func init() { file_musicbackend_protos_music_proto_init() }
-func file_musicbackend_protos_music_proto_init() {
-	if File_musicbackend_protos_music_proto != nil {
+func init() { file_music_proto_init() }
+func file_music_proto_init() {
+	if File_music_proto != nil {
 		return
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_musicbackend_protos_music_proto_rawDesc), len(file_musicbackend_protos_music_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_music_proto_rawDesc), len(file_music_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   12,
+			NumMessages:   14,
 			NumExtensions: 0,
-			NumServices:   2,
+			NumServices:   3,
 		},
-		GoTypes:           file_musicbackend_protos_music_proto_goTypes,
-		DependencyIndexes: file_musicbackend_protos_music_proto_depIdxs,
-		MessageInfos:      file_musicbackend_protos_music_proto_msgTypes,
+		GoTypes:           file_music_proto_goTypes,
+		DependencyIndexes: file_music_proto_depIdxs,
+		MessageInfos:      file_music_proto_msgTypes,
 	}.Build()
-	File_musicbackend_protos_music_proto = out.File
-	file_musicbackend_protos_music_proto_goTypes = nil
-	file_musicbackend_protos_music_proto_depIdxs = nil
+	File_music_proto = out.File
+	file_music_proto_goTypes = nil
+	file_music_proto_depIdxs = nil
 }

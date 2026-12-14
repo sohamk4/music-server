@@ -77,7 +77,7 @@ func (s *userService) Register(ctx context.Context, username, email, password st
 	}
 	tpl, _ := templates.GetRegistrationTemplate()
 	data := templates.RegistrationData{Username: username, Email: email}
-	err = mail.SendMail(s.mailConfig, email, "User Registration", tpl, data)
+	err = mail.SendMail(s.mailConfig, "User Registration", tpl, data, email)
 	if err != nil {
 		fmt.Printf("Failed to send email: %v\n", err)
 		return nil, errors.New("Failed to send Registration email")

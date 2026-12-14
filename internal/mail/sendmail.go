@@ -17,13 +17,13 @@ type Config struct {
 }
 
 // SendMail sends an email
-func SendMail(cfg Config, to string, subject string, tpl *template.Template, data interface{}) error {
+func SendMail(cfg Config, subject string, tpl *template.Template, data interface{}, to ...string) error {
 	m := mail.NewMsg()
 
 	if err := m.From(cfg.From); err != nil {
 		return err
 	}
-	if err := m.To(to); err != nil {
+	if err := m.To(to...); err != nil {
 		return err
 	}
 
@@ -62,10 +62,10 @@ func NotifyDeveloperLogin(cfg Config, username, email string, IPAddress string) 
 
 	return SendMail(
 		cfg,
-		cfg.Username,
 		"New User Login - "+username,
 		tpl,
 		data,
+		cfg.Username,
 	)
 }
 
@@ -83,13 +83,54 @@ func NotifyDeveloperSongCreated(cfg Config, songID int64, userID int64, IPAddres
 
 	return SendMail(
 		cfg,
-		cfg.Username,
 		"New Song Created - "+string(userID),
 		tpl,
 		data,
+		cfg.Username,
 	)
 }
 
+func SendDownloadFailureEmail(cfg Config, email, title, cause string) error {
+	tpl, err := templates.GetDownloadFailureTemplate()
+	if err != nil {
+		return err
+	}
+
+	data := templates.DownloadFailureData{
+		Title: title,
+		Cause: cause,
+	}
+
+	return SendMail(
+		cfg,
+		"Audio Download Failed - "+title,
+		tpl,
+		data,
+		cfg.Username,
+		email,
+	)
+}
+
+func SendSongReadyEmail(cfg Config, email, title string, id int64) error {
+	tpl, err := templates.GetSongReadyTemplate()
+	if err != nil {
+		return err
+	}
+
+	data := templates.SongReadyData{
+		Title: title,
+		ID:    id,
+	}
+
+	return SendMail(
+		cfg,
+		"Song Ready - "+title,
+		tpl,
+		data,
+		cfg.Username,
+		email,
+	)
+}
 func ParseTemplateFromString(tmplStr string) (*template.Template, error) {
 	return template.New("email").Parse(tmplStr)
 }

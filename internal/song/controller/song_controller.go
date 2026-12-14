@@ -2,7 +2,9 @@ package controller
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"mime/multipart"
 	"net"
@@ -10,20 +12,26 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/hibiken/asynq"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
 	fsmodels "github.com/sohamk4/music-server/internal/filestorage/models" // fsmodels
 	"github.com/sohamk4/music-server/internal/httpx"
+	"github.com/sohamk4/music-server/internal/jobs"
 	"github.com/sohamk4/music-server/internal/middleware"
+	"github.com/sohamk4/music-server/internal/musicprovider"
 
 	musicpbdto "github.com/sohamk4/music-server/internal/musicprovider/dto"
 	dto "github.com/sohamk4/music-server/internal/song/dto"
 	"github.com/sohamk4/music-server/internal/song/models"
+	songrepo "github.com/sohamk4/music-server/internal/song/repository"
 	songsvc "github.com/sohamk4/music-server/internal/song/services"
 	storage "github.com/sohamk4/music-server/internal/storage"
+	"github.com/sohamk4/music-server/internal/user/repository"
 )
 
 type SongService interface {
@@ -38,20 +46,28 @@ type SongService interface {
 	GetLyric(ctx context.Context, id int64) (*musicpbdto.Lyrics, error)
 }
 
+type SongRepository interface {
+}
 type SongController struct {
-	svc     SongService
-	storage *storage.Local
-	log     *slog.Logger
+	svc             SongService
+	songrepo        SongRepository
+	provider        *musicprovider.Provider
+	storage         *storage.Local
+	queue           *asynq.Client
+	userRepo        repository.UserRepository
+	usersettingRepo repository.UserSettingRepo
+	usersongRepo    songrepo.UserSongRepo
+	log             *slog.Logger
 }
 
 const (
-	maxUploadBytes = 50 << 20 // 50 MiB
-	maxFormMemory  = 8 << 20  // 8 MiB in-memory before spill to temp file
+	maxUploadBytes = 50 << 20
+	maxFormMemory  = 8 << 20
 	maxCoverBytes  = 10 << 20
 )
 
-func NewSongController(svc SongService, store *storage.Local, log *slog.Logger) *SongController {
-	return &SongController{svc: svc, storage: store, log: log}
+func NewSongController(svc SongService, store *storage.Local, log *slog.Logger, provider *musicprovider.Provider, q *asynq.Client, userRepo repository.UserRepository, songrepo SongRepository, usersongrepo songrepo.UserSongRepo, usersettingrepo repository.UserSettingRepo) *SongController {
+	return &SongController{svc: svc, provider: provider, storage: store, log: log, queue: q, userRepo: userRepo, songrepo: songrepo, usersongRepo: usersongrepo, usersettingRepo: usersettingrepo}
 }
 
 func (c *SongController) RegisterRoutes(r chi.Router) {
@@ -61,6 +77,7 @@ func (c *SongController) RegisterRoutes(r chi.Router) {
 	r.Get("/lyrics/{id}", c.GetLyric)
 	r.Get("/songs/{id}", c.get)
 	r.Post("/songs", c.create)
+	r.Post("/songs/download", c.EnqueueDownload)
 	// r.Patch("/songs/{id}", c.update)
 	r.Delete("/songs/{id}", c.delete)
 }
@@ -235,6 +252,88 @@ func (c *SongController) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, toResponse(*song))
+}
+
+func (c *SongController) EnqueueDownload(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserID(r.Context())
+	if !ok {
+		writeErr(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	user, _ := c.userRepo.FindByID(r.Context(), userID)
+
+	var req dto.DownloadRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid json")
+		return
+	}
+	if req.VideoID == "" {
+		writeErr(w, http.StatusBadRequest, "video_id is required")
+		return
+	}
+	exist, err := c.usersongRepo.VideoIDExists(r.Context(), nil, 0, req.VideoID)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, fmt.Sprintf("check video_id: %w", err))
+		return
+	}
+	if exist {
+		writeErr(w, http.StatusBadRequest, "Video ID is Already donwloaded")
+		return
+	}
+
+	total, _, err := c.usersongRepo.CountByUser(r.Context(), nil, userID)
+
+	if err != nil {
+		c.log.Error("Count user_song", "err", err, "video_id", req.VideoID)
+		writeErr(w, http.StatusInternalServerError, fmt.Sprintf("Count by user = %s", err))
+		return
+	}
+
+	maxCap, err := c.usersettingRepo.GetMaxCapacity(r.Context(), userID)
+
+	if maxCap > 0 && total >= maxCap {
+		writeErr(w, http.StatusInternalServerError, fmt.Sprintf("%w: user %d at capacity (%d/%d)", songsvc.ErrLimitReached, userID, total, maxCap))
+		return
+	}
+
+	task, err := jobs.NewDownloadTask(jobs.DownloadPayload{
+		UserID:    userID,
+		VideoID:   req.VideoID,
+		Title:     req.Title,
+		Artist:    req.Artist,
+		AlbumName: req.AlbumName,
+		Thumbnail: req.Thumbnail,
+		Email:     user.Email,
+		ClientIP:  string(httpx.ClientIP(r)),
+		QueuedAt:  time.Now(),
+	})
+	if err != nil {
+		c.log.Error("build task", "err", err)
+		writeErr(w, http.StatusInternalServerError, "enqueue failed")
+		return
+	}
+
+	info, err := c.queue.Enqueue(task)
+	if errors.Is(err, asynq.ErrDuplicateTask) {
+		writeJSON(w, http.StatusAccepted, map[string]any{
+			"status":  "already_queued",
+			"message": "This download is already in progress. You'll get an email when it's done.",
+		})
+		return
+	}
+	if err != nil {
+		c.log.Error("enqueue download", "err", err)
+		writeErr(w, http.StatusServiceUnavailable, "queue unavailable")
+		return
+	}
+
+	c.log.Info("download enqueued", "job_id", info.ID, "video_id", req.VideoID, "user_id", userID)
+
+	writeJSON(w, http.StatusAccepted, map[string]any{
+		"status":  "queued",
+		"job_id":  info.ID,
+		"message": "Queued. An email will be sent to you when the download completes.",
+	})
 }
 
 // func (c *SongController) update(w http.ResponseWriter, r *http.Request) {
