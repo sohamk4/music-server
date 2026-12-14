@@ -16,6 +16,7 @@ def _ytdl_opts(outdir: str, cookiefile: str | None) -> dict:
         "outtmpl": os.path.join(outdir, "%(title)s.%(ext)s"),
         "quiet": True,
         "noplaylist": True,
+        "js_runtimes": ["node"], 
         "postprocessors": [{
             "key": "FFmpegExtractAudio",
             "preferredcodec": "mp3",
@@ -51,7 +52,7 @@ def _download_blocking(video_id: str, cookiefile: str | None) -> tuple[str, str,
 
 class DownloadService(music_pb2_grpc.DownloadServiceServicer):
     def __init__(self, cookiefile: str | None = None):
-        self.cookiefile = cookiefile
+        self.cookiefile = cookiefile or os.getenv("YTDLP_COOKIES", "/data/cookies.txt")
 
     async def DownloadAudio(self, request, context):
         vid = request.video_id.strip()
