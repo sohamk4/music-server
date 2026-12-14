@@ -24,9 +24,13 @@ FROM python:3.12-slim AS runtime
 # Runtime system deps:
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ffmpeg \
-        nodejs \
         ca-certificates \
+        curl \
+        unzip \
     && rm -rf /var/lib/apt/lists/*
+
+RUN curl -fsSL https://deno.land/install.sh | DENO_INSTALL=/usr/local sh \
+    && /usr/local/bin/deno --version
 
 # Non-root user
 RUN groupadd --system --gid 1000 app \
