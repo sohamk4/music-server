@@ -96,7 +96,8 @@ services:
     networks:
       - music-network
     depends_on:
-      - [musicbackend, redis]
+      - musicbackend
+      - redis
 
     deploy:
       replicas: 1
